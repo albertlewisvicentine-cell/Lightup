@@ -1,0 +1,6 @@
+{
+  "name": "SouthBay ClearRide",
+  "description": "Community micro-mobility safety hub, interactive South Bay map, QR retail portal, and document analyzer in English, Español, and Tagalog.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
