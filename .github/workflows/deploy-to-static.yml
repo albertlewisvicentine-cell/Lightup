@@ -1,0 +1,43 @@
+name: Deploy to lightup- static site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-to-static
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Lightup source
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build the static site
+        run: bun run build
+        env:
+          GITHUB_PAGES: 'true'
+
+      - name: Deploy dist/ to lightup- repo
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          personal_token: ${{ secrets.DEPLOY_TOKEN }}
+          external_repository: Albertlewisvicentine-cell/lightup-
+          publish_dir: ./dist
+          publish_branch: main
+          force_orphan: true
+          commit_message: 'Deploy from Lightup ${{ github.sha }}'
