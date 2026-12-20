@@ -22,15 +22,15 @@ const PILLAR_ORDER = [
 
 const PILLAR_IMAGES: Record<string, { src: string; alt: string }> = {
   'helmet.fit_rule': {
-    src: '/src/assets/images/pillar_helmet_safety_1797718805546.jpg',
+    src: `${import.meta.env.BASE_URL}src/assets/images/pillar_helmet_safety_1797718805546.jpg`,
     alt: 'Commuter adjusting helmet chin strap beside an e-bike in daylight',
   },
   'night.lighting': {
-    src: '/src/assets/images/pillar_night_visibility_1797718803418.jpg',
+    src: `${import.meta.env.BASE_URL}src/assets/images/pillar_night_visibility_1797718803418.jpg`,
     alt: 'Rider traveling in a painted coastal bike lane at dusk with front white and rear red lights',
   },
   'battery.ul_charging': {
-    src: '/src/assets/images/pillar_battery_care_1797718803653.jpg',
+    src: `${import.meta.env.BASE_URL}src/assets/images/pillar_battery_care_1797718803653.jpg`,
     alt: 'UL-certified e-bike battery pack charging on a clean ventilated workbench',
   },
 };
@@ -85,7 +85,7 @@ export function SafetyHubView({ t, data, loading, onNavigate }: SafetyHubViewPro
 
         <div className="lg:col-span-7 relative overflow-hidden rounded-xl border border-slate-200 min-h-[300px] lg:min-h-[420px]">
           <SafeImage
-            src="/src/assets/images/hero_southbay_riders_1797718803166.jpg"
+            src={`${import.meta.env.BASE_URL}src/assets/images/hero_southbay_riders_1797718803166.jpg`}
             alt="Cyclists and e-bike riders traveling safely along a coastal South Bay bikeway"
             className="w-full h-full object-cover lg:h-full"
           />
@@ -274,7 +274,7 @@ export function SafetyHubView({ t, data, loading, onNavigate }: SafetyHubViewPro
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
           <div className="aspect-[4/3] w-full overflow-hidden border-b border-slate-100">
             <SafeImage
-              src="/src/assets/images/retail_qr_counter_1797718803970.jpg"
+              src={`${import.meta.env.BASE_URL}src/assets/images/retail_qr_counter_1797718803970.jpg`}
               alt="Neighborhood bicycle shop counter with tabletop QR safety stand"
               className="w-full h-full object-cover"
             />
