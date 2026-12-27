@@ -281,12 +281,12 @@ export function SafetyHubView({ t, data, loading, onNavigate }: SafetyHubViewPro
           </div>
           <div className="p-6 flex-1 flex flex-col justify-between gap-4">
             <div className="space-y-2">
-              <p className="text-xs text-slate-500">Retail Partnership Network</p>
+              <p className="text-xs text-slate-500">{t.retailCard.eyebrow}</p>
               <h3 className="font-display text-lg font-bold text-slate-900">
-                Point-of-sale rider onboarding
+                {t.retailCard.title}
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Businesses appear in the public directory only after explicitly opting in. Manage store profiles, multilingual announcements, and staff training inside the Retail Portal.
+                {t.retailCard.body}
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -295,7 +295,7 @@ export function SafetyHubView({ t, data, loading, onNavigate }: SafetyHubViewPro
                 onClick={() => onNavigate('portal')}
                 className="text-sm font-medium text-cyan-800 hover:text-cyan-950 inline-flex items-center gap-1.5 cursor-pointer"
               >
-                Open Retail Portal
+                {t.retailCard.cta}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

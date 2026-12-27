@@ -1,7 +1,17 @@
-import { useEffect, useState } from 'react';
-import { FileText, Loader2, Send, UploadCloud } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Calendar,
+  Camera,
+  FileImage,
+  FileText,
+  Loader2,
+  MapPin,
+  Megaphone,
+  Send,
+  UploadCloud,
+} from 'lucide-react';
 import { getOptionalAuthHeaders } from '../lib/firebase.ts';
-import type { AnalyzedDocRecord, LangCode } from '../types.ts';
+import type { AnalyzedDocRecord, DocCategory, LangCode } from '../types.ts';
 import type { UiStrings } from '../lib/i18n.ts';
 
 interface DocAnalyzerViewProps {
@@ -10,7 +20,56 @@ interface DocAnalyzerViewProps {
   userSignedIn: boolean;
 }
 
-const ACCEPTED_TYPES = '.pdf,.docx,.xlsx,.pptx';
+const ACCEPTED_TYPES = '.pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp';
+const ALLOWED_EXT_LIST = new Set([
+  'pdf',
+  'docx',
+  'xlsx',
+  'pptx',
+  'jpg',
+  'jpeg',
+  'png',
+  'webp',
+]);
+
+interface TrailGalleryItem {
+  id: 'otay_valley' | 'sweetwater_river' | 'tijuana_estuary' | 'silver_strand';
+  imageFile: string;
+  city: string;
+  distance: string;
+  surface: 'gravel' | 'paved' | 'dirt';
+}
+
+const OFF_BEAT_TRAILS: TrailGalleryItem[] = [
+  {
+    id: 'otay_valley',
+    imageFile: 'trail_otay_valley_1798342683756.jpg',
+    city: 'Chula Vista / Imperial Beach',
+    distance: '~5.2 mi',
+    surface: 'gravel',
+  },
+  {
+    id: 'sweetwater_river',
+    imageFile: 'trail_sweetwater_river_1798342683902.jpg',
+    city: 'National City / Chula Vista',
+    distance: '~3.8 mi',
+    surface: 'paved',
+  },
+  {
+    id: 'tijuana_estuary',
+    imageFile: 'trail_tijuana_estuary_1798342685123.jpg',
+    city: 'Imperial Beach',
+    distance: '~4.0 mi',
+    surface: 'dirt',
+  },
+  {
+    id: 'silver_strand',
+    imageFile: 'trail_silver_strand_1798342706125.jpg',
+    city: 'Imperial Beach / Coronado',
+    distance: '~7.0 mi',
+    surface: 'paved',
+  },
+];
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -18,8 +77,16 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function isImageFile(file: File): boolean {
+  if (file.type.startsWith('image/')) return true;
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+  return ext === 'jpg' || ext === 'jpeg' || ext === 'png' || ext === 'webp';
+}
+
 export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps) {
   const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [category, setCategory] = useState<DocCategory>('poster');
   const [question, setQuestion] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +97,21 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
   const [followUp, setFollowUp] = useState('');
   const [asking, setAsking] = useState(false);
   const [qaHistory, setQaHistory] = useState<Array<{ q: string; a: string }>>([]);
+
+  const uploaderRef = useRef<HTMLFormElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!file || !isImageFile(file)) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [file]);
 
   const loadRecent = async () => {
     setLoadingRecent(true);
@@ -50,10 +132,29 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
     void loadRecent();
   }, [userSignedIn]);
 
+  const handleFileChosen = (chosen: File | null) => {
+    if (!chosen) {
+      setFile(null);
+      return;
+    }
+    const ext = chosen.name.split('.').pop()?.toLowerCase() ?? '';
+    if (!ALLOWED_EXT_LIST.has(ext)) {
+      setFile(null);
+      setError(t.docs.unsupportedError);
+      return;
+    }
+    setFile(chosen);
+    setError(null);
+    // Automatically pick poster if the user drops an image while on policy
+    if (isImageFile(chosen) && category === 'policy') {
+      setCategory('poster');
+    }
+  };
+
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file) {
-      setError('Please select a PDF, Word (.docx), Excel (.xlsx), or PowerPoint (.pptx) file.');
+      setError(t.docs.selectFileError);
       return;
     }
     setAnalyzing(true);
@@ -63,6 +164,7 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
       const formData = new FormData();
       formData.append('file', file);
       formData.append('lang', lang);
+      formData.append('category', category);
       if (question.trim()) formData.append('question', question.trim());
 
       const headers = await getOptionalAuthHeaders();
@@ -73,16 +175,17 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error || 'Could not analyze document.');
+        setError(json.error || t.docs.analyzeFailedError);
         return;
       }
       const saved = json.document as AnalyzedDocRecord;
       setActiveDoc(saved);
       setQuestion('');
       setFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       await loadRecent();
     } catch {
-      setError('Network error while uploading document for analysis.');
+      setError(t.docs.networkError);
     } finally {
       setAnalyzing(false);
     }
@@ -110,20 +213,46 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error || 'Unable to answer question.');
+        setError(json.error || t.docs.askFailedError);
         return;
       }
       setQaHistory((prev) => [...prev, { q: currentQ, a: json.answer as string }]);
       setFollowUp('');
     } catch {
-      setError('Network error while asking follow-up question.');
+      setError(t.docs.networkError);
     } finally {
       setAsking(false);
     }
   };
 
+  const handleJumpToTrailUpload = () => {
+    setCategory('trail');
+    setError(null);
+    uploaderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => {
+      fileInputRef.current?.focus();
+    }, 350);
+  };
+
+  const categoryOptions: Array<{
+    id: DocCategory;
+    label: string;
+    icon: typeof FileText;
+  }> = [
+    { id: 'poster', label: t.docs.categories.poster, icon: Megaphone },
+    { id: 'event', label: t.docs.categories.event, icon: Calendar },
+    { id: 'policy', label: t.docs.categories.policy, icon: FileText },
+    { id: 'trail', label: t.docs.categories.trail, icon: Camera },
+  ];
+
+  const surfaceLabel = (surface: TrailGalleryItem['surface']) => {
+    if (surface === 'gravel') return t.docs.offBeat.surfaceGravel;
+    if (surface === 'dirt') return t.docs.offBeat.surfaceDirt;
+    return t.docs.offBeat.surfacePaved;
+  };
+
   return (
-    <div className="space-y-10">
+    <div className="space-y-12">
       <div className="max-w-2xl space-y-2">
         <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900">
           {t.docs.heading}
@@ -135,34 +264,76 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
         {/* Upload & History Column */}
         <div className="lg:col-span-5 space-y-6">
           <form
+            ref={uploaderRef}
             onSubmit={handleAnalyze}
             className="bg-white border border-slate-200 rounded-xl p-6 space-y-5"
           >
-            <label className="block border border-dashed border-slate-300 hover:border-cyan-700 rounded-lg p-6 text-center cursor-pointer transition-colors bg-slate-50/60">
+            {/* Upload Category Selector */}
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-slate-700">{t.docs.categoryLabel}</p>
+              <div className="grid grid-cols-2 gap-2">
+                {categoryOptions.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setCategory(id)}
+                    className={`flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg border text-left transition-colors cursor-pointer ${
+                      category === id
+                        ? 'bg-cyan-50 border-cyan-700 text-cyan-950'
+                        : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
+                    <span className="truncate">{label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label
+              className="block border border-dashed border-slate-300 hover:border-cyan-700 rounded-lg p-5 text-center cursor-pointer transition-colors bg-slate-50/60"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const dropped = e.dataTransfer.files?.[0] ?? null;
+                handleFileChosen(dropped);
+              }}
+            >
               <input
+                ref={fileInputRef}
                 type="file"
                 accept={ACCEPTED_TYPES}
-                onChange={(e) => {
-                  const chosen = e.target.files?.[0] ?? null;
-                  setFile(chosen);
-                  setError(null);
-                }}
+                onChange={(e) => handleFileChosen(e.target.files?.[0] ?? null)}
                 className="sr-only"
               />
-              <UploadCloud className="w-7 h-7 text-cyan-800 mx-auto mb-2" strokeWidth={1.6} />
-              <p className="text-sm font-medium text-slate-900">
-                {file ? file.name : t.docs.uploadLabel}
-              </p>
-              <p className="text-xs text-slate-500 mt-1">
-                {file
-                  ? `${formatBytes(file.size)} · Ready to analyze`
-                  : 'PDF, DOCX, XLSX, PPTX up to 20 MB'}
-              </p>
+              {previewUrl ? (
+                <div className="space-y-2.5">
+                  <img
+                    src={previewUrl}
+                    alt={file?.name || 'Upload preview'}
+                    className="w-full h-40 object-cover rounded-md border border-slate-200"
+                  />
+                  <p className="text-xs font-medium text-slate-900 truncate">{file?.name}</p>
+                  <p className="text-xs text-slate-500">
+                    {file ? `${formatBytes(file.size)} · ${t.docs.readyLabel}` : ''}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <UploadCloud className="w-7 h-7 text-cyan-800 mx-auto mb-2" strokeWidth={1.6} />
+                  <p className="text-sm font-medium text-slate-900">
+                    {file ? file.name : t.docs.uploadLabel}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {file ? `${formatBytes(file.size)} · ${t.docs.readyLabel}` : t.docs.uploadHint}
+                  </p>
+                </>
+              )}
             </label>
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Focus question (optional)
+                {t.docs.focusQuestionLabel}
               </label>
               <textarea
                 rows={3}
@@ -193,33 +364,41 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
           <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
             <h2 className="font-display text-base font-bold text-slate-900">{t.docs.recentTitle}</h2>
             {loadingRecent ? (
-              <p className="text-xs text-slate-500">Loading history...</p>
+              <p className="text-xs text-slate-500">{t.docs.loadingHistory}</p>
             ) : recentDocs.length === 0 ? (
-              <p className="text-xs text-slate-500">
-                No analyzed documents yet. Upload a safety ordinance, grant sheet, or training deck above.
-              </p>
+              <p className="text-xs text-slate-500">{t.docs.emptyHistory}</p>
             ) : (
               <div className="divide-y divide-slate-100">
-                {recentDocs.map((doc) => (
-                  <button
-                    key={doc.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveDoc(doc);
-                      setQaHistory([]);
-                      setError(null);
-                    }}
-                    className={`w-full text-left py-3 first:pt-0 last:pb-0 transition-colors cursor-pointer ${
-                      activeDoc?.id === doc.id ? 'text-cyan-900' : 'text-slate-700 hover:text-slate-950'
-                    }`}
-                  >
-                    <p className="text-sm font-medium truncate">{doc.fileName}</p>
-                    <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
-                      {formatBytes(doc.fileSizeBytes)} · {doc.lang.toUpperCase()} ·{' '}
-                      {new Date(doc.createdAt).toLocaleDateString()}
-                    </p>
-                  </button>
-                ))}
+                {recentDocs.map((doc) => {
+                  const isImg = doc.mimeType.startsWith('image/');
+                  return (
+                    <button
+                      key={doc.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveDoc(doc);
+                        setQaHistory([]);
+                        setError(null);
+                      }}
+                      className={`w-full text-left py-3 first:pt-0 last:pb-0 flex items-start gap-2.5 transition-colors cursor-pointer ${
+                        activeDoc?.id === doc.id ? 'text-cyan-900' : 'text-slate-700 hover:text-slate-950'
+                      }`}
+                    >
+                      {isImg ? (
+                        <FileImage className="w-4 h-4 mt-0.5 shrink-0 text-cyan-700" strokeWidth={1.7} />
+                      ) : (
+                        <FileText className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" strokeWidth={1.7} />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium truncate">{doc.fileName}</p>
+                        <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
+                          {formatBytes(doc.fileSizeBytes)} · {doc.lang.toUpperCase()} ·{' '}
+                          {new Date(doc.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -228,13 +407,13 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
         {/* Structured Output Column */}
         <div className="lg:col-span-7">
           {!activeDoc ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-2">
-              <FileText className="w-8 h-8 text-slate-300 mx-auto" />
+            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
+              <FileImage className="w-8 h-8 text-slate-300 mx-auto" />
               <p className="font-display text-lg font-semibold text-slate-900">
-                Ready for document review
+                {t.docs.emptyStateTitle}
               </p>
-              <p className="text-sm text-slate-500 max-w-md mx-auto">
-                Upload a municipal policy PDF, retail spreadsheet (.xlsx), training presentation (.pptx), or outreach letter (.docx) to generate a grounded summary and structured table.
+              <p className="text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
+                {t.docs.emptyStateBody}
               </p>
             </div>
           ) : (
@@ -333,6 +512,63 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
           )}
         </div>
       </div>
+
+      {/* Off the Beaten Paths — Favorite South Bay Bike Trails Gallery */}
+      <section className="pt-10 border-t border-slate-200 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-2">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+              {t.docs.offBeat.heading}
+            </h2>
+            <p className="text-sm text-slate-600 leading-relaxed">{t.docs.offBeat.subheading}</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleJumpToTrailUpload}
+            className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium px-4 py-2.5 rounded-lg whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          >
+            <Camera className="w-4 h-4" />
+            {t.docs.offBeat.uploadTrailBtn}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {OFF_BEAT_TRAILS.map((trail) => {
+            const copy = t.docs.offBeat.trails[trail.id];
+            return (
+              <article
+                key={trail.id}
+                className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col"
+              >
+                <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                  <img
+                    src={`${import.meta.env.BASE_URL}src/assets/images/${trail.imageFile}`}
+                    alt={copy.title}
+                    className="w-full h-full object-cover"
+                    loading="lazy"
+                  />
+                </div>
+                <div className="p-5 flex-1 flex flex-col space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                    <span className="inline-flex items-center gap-1 min-w-0 truncate">
+                      <MapPin className="w-3.5 h-3.5 shrink-0 text-cyan-800" />
+                      {trail.city}
+                    </span>
+                    <span className="font-mono tabular-nums shrink-0">
+                      {trail.distance} · {surfaceLabel(trail.surface)}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-slate-900">{copy.title}</h3>
+                  <p className="text-sm text-slate-600 leading-relaxed flex-1">{copy.description}</p>
+                  <p className="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 leading-relaxed">
+                    <strong className="text-slate-900">{t.docs.offBeat.tipLabel}:</strong> {copy.tip}
+                  </p>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

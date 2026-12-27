@@ -212,11 +212,13 @@ async function runSeed(): Promise<void> {
       .onConflictDoNothing({ target: [contentItems.key, contentItems.lang] });
   }
 
-  // 2. Shops: Pilot kiosk (active/opted-in) + 2 invited outreach examples (NOT official participants)
-  const existingShops = await db.select({ id: shops.id, slug: shops.slug }).from(shops);
-  const existingSlugs = new Set(existingShops.map((s) => s.slug));
+  // 2. Shops: Pilot kiosk (active/opted-in) + grounded South Bay bike shop outreach prospects (NOT official participants until opt-in)
+  const existingShops = await db
+    .select({ id: shops.id, slug: shops.slug, name: shops.name, address: shops.address })
+    .from(shops);
+  const existingBySlug = new Map(existingShops.map((s) => [s.slug, s]));
 
-  let pilotShopId: string | null = existingShops.find((s) => s.slug === 'southbay-pilot-hub')?.id ?? null;
+  let pilotShopId: string | null = existingBySlug.get('southbay-pilot-hub')?.id ?? null;
 
   if (!pilotShopId) {
     const [inserted] = await db
@@ -235,32 +237,133 @@ async function runSeed(): Promise<void> {
     pilotShopId = inserted?.id ?? null;
   }
 
-  if (!existingSlugs.has('bicycle-warehouse-chula-vista-prospect')) {
-    await db
-      .insert(shops)
-      .values({
-        name: 'Bicycle Warehouse (Chula Vista) — Outreach Example',
-        slug: 'bicycle-warehouse-chula-vista-prospect',
-        city: 'Chula Vista',
-        languages: ['en', 'es'],
-        status: 'invited',
-        listingOptIn: false,
-      })
-      .onConflictDoNothing();
-  }
+  const outreachShopSeeds: Array<{
+    name: string;
+    slug: string;
+    address: string;
+    city: string;
+    phone: string | null;
+    website: string | null;
+    languages: Array<'en' | 'es' | 'tl'>;
+  }> = [
+    // National City
+    {
+      name: 'The Twisted Spoke',
+      slug: 'the-twisted-spoke-national-city',
+      address: '2720 E Plaza Blvd, Suite P, National City, CA 91950',
+      city: 'National City',
+      phone: '(619) 512-1181',
+      website: 'https://thetwistedspoke.com',
+      languages: ['en', 'es'],
+    },
+    {
+      name: 'Walmart Supercenter (Bike Dept.)',
+      slug: 'walmart-bike-dept-national-city',
+      address: '1200 Highland Ave, National City, CA 91950',
+      city: 'National City',
+      phone: '(619) 336-0395',
+      website: 'https://www.walmart.com',
+      languages: ['en', 'es', 'tl'],
+    },
+    // Chula Vista
+    {
+      name: 'Bicycle Warehouse (Chula Vista)',
+      slug: 'bicycle-warehouse-chula-vista-prospect',
+      address: '3513 Main St, Chula Vista, CA 91911',
+      city: 'Chula Vista',
+      phone: '(619) 498-4900',
+      website: 'https://bicyclewarehouse.com',
+      languages: ['en', 'es'],
+    },
+    {
+      name: 'Edge Cycle',
+      slug: 'edge-cycle-chula-vista',
+      address: '851 Showroom Pl, Unit 107, Chula Vista, CA 91914',
+      city: 'Chula Vista',
+      phone: '(619) 431-3724',
+      website: 'https://edge-cycle.com',
+      languages: ['en', 'es'],
+    },
+    {
+      name: 'Riding 5 (Chula Vista)',
+      slug: 'riding-5-chula-vista',
+      address: 'Broadway, Chula Vista, CA 91911',
+      city: 'Chula Vista',
+      phone: '(619) 879-5941',
+      website: 'https://riding5.com',
+      languages: ['en', 'es'],
+    },
+    // Imperial Beach
+    {
+      name: 'IB Bikes',
+      slug: 'ib-bikes-imperial-beach',
+      address: '10 Evergreen Ave, Unit D, Imperial Beach, CA 91932',
+      city: 'Imperial Beach',
+      phone: '(619) 227-7734',
+      website: 'https://ibbikes.com',
+      languages: ['en', 'es'],
+    },
+    {
+      name: 'The Bicycle Parlor (Mobile Bike Shop)',
+      slug: 'the-bicycle-parlor-mobile',
+      address: 'Mobile service — Imperial Beach, Chula Vista & South Bay',
+      city: 'Imperial Beach',
+      phone: null,
+      website: 'https://thebicycleparlor.com',
+      languages: ['en', 'es'],
+    },
+    {
+      name: '2 Wheels Cycling Boutique',
+      slug: '2-wheels-cycling-boutique-ib',
+      address: '536 13th St, Ste 8, Imperial Beach, CA 91932',
+      city: 'Imperial Beach',
+      phone: '(619) 621-6007',
+      website: null,
+      languages: ['en'],
+    },
+    // Nearby / Serving All 3 Areas
+    {
+      name: 'Trek Bicycle South Bay',
+      slug: 'trek-south-bay-prospect',
+      address: '3901 Bonita Rd, Bonita, CA 91902',
+      city: 'Bonita',
+      phone: '(619) 216-9123',
+      website: 'https://www.trekbikes.com',
+      languages: ['en', 'es'],
+    },
+  ];
 
-  if (!existingSlugs.has('trek-south-bay-prospect')) {
-    await db
-      .insert(shops)
-      .values({
-        name: 'Trek Bicycle South Bay — Outreach Example',
-        slug: 'trek-south-bay-prospect',
-        city: 'Chula Vista',
-        languages: ['en', 'es'],
-        status: 'invited',
-        listingOptIn: false,
-      })
-      .onConflictDoNothing();
+  for (const prospect of outreachShopSeeds) {
+    const existing = existingBySlug.get(prospect.slug);
+    if (!existing) {
+      await db
+        .insert(shops)
+        .values({
+          name: prospect.name,
+          slug: prospect.slug,
+          address: prospect.address,
+          city: prospect.city,
+          phone: prospect.phone,
+          website: prospect.website,
+          languages: prospect.languages,
+          status: 'invited',
+          listingOptIn: false,
+        })
+        .onConflictDoNothing();
+    } else if (!existing.address || existing.name.includes('Outreach Example')) {
+      // Backfill grounded contact metadata without overwriting manual status/listingOptIn changes
+      await db
+        .update(shops)
+        .set({
+          name: prospect.name,
+          address: prospect.address,
+          city: prospect.city,
+          phone: prospect.phone,
+          website: prospect.website,
+          languages: prospect.languages,
+        })
+        .where(eq(shops.id, existing.id));
+    }
   }
 
   // 3. Seed QR codes & anonymous sample scans for pilot kiosk

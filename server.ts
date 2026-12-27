@@ -55,12 +55,27 @@ const kitSchema = z.enum(['countertop', 'helmet_card', 'employee_sheet', 'poster
 const postStatusSchema = z.enum(['draft', 'pending', 'published', 'rejected', 'expired']);
 const shopStatusSchema = z.enum(['invited', 'active', 'paused', 'removed']);
 
-const ALLOWED_EXTENSIONS = new Set(['.pdf', '.docx', '.xlsx', '.pptx']);
+const docCategorySchema = z.enum(['policy', 'poster', 'event', 'trail']);
+
+const ALLOWED_EXTENSIONS = new Set([
+  '.pdf',
+  '.docx',
+  '.xlsx',
+  '.pptx',
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+]);
 const MIME_BY_EXT: Record<string, string> = {
   '.pdf': 'application/pdf',
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
 };
 
 function sanitizeUuid(value: unknown): string | null {
@@ -234,32 +249,56 @@ app.get('/api/qr-image/:slug', async (req, res) => {
   }
 });
 
-// Document & File Analysis via Gemini Helium (PDF, DOCX, XLSX, PPTX)
-app.post('/api/documents/analyze', optionalAuth, upload.single('file'), async (req: AuthRequest, res) => {
+// Document, Poster, Event Flyer & Trail Photo Analysis via Gemini Helium
+app.post('/api/documents/analyze', optionalAuth, (req: AuthRequest, res, next) => {
+  upload.single('file')(req, res, (err: unknown) => {
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        res.status(400).json({ error: 'File exceeds the 20 MB upload limit.' });
+        return;
+      }
+      res.status(400).json({ error: `Upload error: ${err.message}` });
+      return;
+    }
+    if (err) {
+      res.status(400).json({ error: 'Could not read uploaded file.' });
+      return;
+    }
+    next();
+  });
+}, async (req: AuthRequest, res) => {
   try {
     await ensureSeedData();
     const file = req.file;
     if (!file) {
-      res.status(400).json({ error: 'Please select a PDF, Word (.docx), Excel (.xlsx), or PowerPoint (.pptx) file.' });
+      res.status(400).json({
+        error: 'Please select a PDF, DOCX, XLSX, PPTX, JPG, PNG, or WEBP file.',
+      });
       return;
     }
 
     const ext = path.extname(file.originalname || '').toLowerCase();
     if (!ALLOWED_EXTENSIONS.has(ext)) {
       res.status(400).json({
-        error: 'Unsupported file format. Upload a .pdf, .docx, .xlsx, or .pptx file.',
+        error: 'Unsupported file format. Upload a .pdf, .docx, .xlsx, .pptx, .jpg, .png, or .webp file.',
       });
       return;
     }
 
     const resolvedMime = MIME_BY_EXT[ext] || file.mimetype;
     if (!ALLOWED_DOC_MIMES.has(resolvedMime)) {
-      res.status(400).json({ error: 'Unsupported document MIME type.' });
+      res.status(400).json({ error: 'Unsupported document or image MIME type.' });
       return;
     }
 
     const parsedLang = langSchema.safeParse(req.body?.lang);
     const lang: LangCode = parsedLang.success ? parsedLang.data : 'en';
+    const parsedCategory = docCategorySchema.safeParse(req.body?.category);
+    const category = parsedCategory.success
+      ? parsedCategory.data
+      : resolvedMime.startsWith('image/')
+        ? 'poster'
+        : 'policy';
     const question = typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 500) : undefined;
 
     const analysis = await analyzeUploadedDocument({
@@ -268,6 +307,7 @@ app.post('/api/documents/analyze', optionalAuth, upload.single('file'), async (r
       mimeType: resolvedMime,
       lang,
       question,
+      category,
     });
 
     const member = req.user ? await resolveMember(req) : null;

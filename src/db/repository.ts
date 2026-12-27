@@ -127,6 +127,24 @@ export async function getPublicOverview(lang: LangCode) {
       .where(and(eq(shops.status, 'active'), eq(shops.listingOptIn, true)))
       .orderBy(shops.name);
 
+    const outreachDirectoryShops = await db
+      .select({
+        id: shops.id,
+        name: shops.name,
+        slug: shops.slug,
+        address: shops.address,
+        city: shops.city,
+        phone: shops.phone,
+        website: shops.website,
+        hours: shops.hours,
+        languages: shops.languages,
+        status: shops.status,
+        listingOptIn: shops.listingOptIn,
+      })
+      .from(shops)
+      .where(inArray(shops.status, ['invited', 'active', 'paused']))
+      .orderBy(shops.city, shops.name);
+
     const publishedHazards = await db
       .select({
         id: hazardReports.id,
@@ -197,6 +215,7 @@ export async function getPublicOverview(lang: LangCode) {
     return {
       content: contentRows,
       shops: activeOptedInShops,
+      outreachShops: outreachDirectoryShops,
       hazards: publishedHazards,
       announcements: hydratedAnnouncements,
       stats: {

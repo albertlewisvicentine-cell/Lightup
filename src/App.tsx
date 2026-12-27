@@ -283,8 +283,11 @@ export default function App() {
 
         {view === 'portal' && (
           <RetailPortalView
+            lang={lang}
+            t={t}
             member={member}
             authLoading={authLoading}
+            outreachShops={overview?.outreachShops ?? []}
             onSignIn={handleSignIn}
             onDataChanged={() => void fetchOverview(lang)}
             onOpenQrLanding={handleOpenQrLanding}

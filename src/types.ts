@@ -1,5 +1,6 @@
 export type LangCode = 'en' | 'es' | 'tl';
 export type ViewTab = 'hub' | 'map' | 'kits' | 'docs' | 'portal' | 'qr-landing';
+export type DocCategory = 'policy' | 'poster' | 'event' | 'trail';
 
 export interface ContentItem {
   key: string;
@@ -56,6 +57,7 @@ export interface PublicAnnouncement {
 export interface OverviewResponse {
   content: ContentItem[];
   shops: ShopRecord[];
+  outreachShops?: ShopRecord[];
   hazards: HazardReport[];
   announcements: PublicAnnouncement[];
   stats: {
