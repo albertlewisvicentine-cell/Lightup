@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import crypto from 'crypto';
+import { and, desc, eq, gte, inArray, or, sql } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
   analyzedDocuments,
@@ -6,15 +7,21 @@ import {
   announcementTranslations,
   auditLog,
   contentItems,
+  engagementEvents,
   hazardReports,
   kitDownloads,
   members,
+  newsletterIssues,
+  newsletterSubscribers,
+  newsletterTranslations,
   qrCodes,
   scans,
   shops,
   trainingModules,
   trainingProgress,
   trainingQuestions,
+  type DocCategoryDb,
+  type EngagementEventType,
   type KitType,
   type LangCode,
   type PostStatus,
@@ -211,6 +218,10 @@ export async function getPublicOverview(lang: LangCode) {
       .select({ count: sql<number>`count(*)::int` })
       .from(qrCodes)
       .where(eq(qrCodes.active, true));
+    const subTotalRow = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(newsletterSubscribers)
+      .where(eq(newsletterSubscribers.active, true));
 
     return {
       content: contentRows,
@@ -223,6 +234,7 @@ export async function getPublicOverview(lang: LangCode) {
         activeQrCodes: qrTotalRow[0]?.count ?? 0,
         publishedAlerts: publishedHazards.length,
         kitDownloads: kitTotalRow[0]?.count ?? 0,
+        newsletterSubscribers: subTotalRow[0]?.count ?? 0,
       },
     };
   } catch (error) {
@@ -842,12 +854,14 @@ export async function saveAnalyzedDocument(params: {
   fileName: string;
   mimeType: string;
   fileSizeBytes: number;
+  category: DocCategoryDb;
   lang: LangCode;
   question?: string;
   summary: string;
   keyPoints: string[];
   structuredData: Array<{ label: string; value: string }>;
   safetyAlerts: string[];
+  previewImage?: string | null;
 }) {
   try {
     const [created] = await db
@@ -857,12 +871,15 @@ export async function saveAnalyzedDocument(params: {
         fileName: params.fileName,
         mimeType: params.mimeType,
         fileSizeBytes: params.fileSizeBytes,
+        category: params.category,
         lang: params.lang,
         question: params.question || null,
         summary: params.summary,
         keyPoints: params.keyPoints,
         structuredData: params.structuredData,
         safetyAlerts: params.safetyAlerts,
+        previewImage: params.previewImage || null,
+        moderationStatus: 'pending',
       })
       .returning();
     return created;
@@ -871,23 +888,112 @@ export async function saveAnalyzedDocument(params: {
   }
 }
 
-export async function getRecentAnalyzedDocuments(memberId?: string | null) {
+export async function getRecentAnalyzedDocuments(memberId?: string | null, isAdmin = false) {
   try {
+    if (isAdmin) {
+      return await db
+        .select()
+        .from(analyzedDocuments)
+        .orderBy(desc(analyzedDocuments.createdAt))
+        .limit(20);
+    }
     if (memberId) {
       return await db
         .select()
         .from(analyzedDocuments)
-        .where(eq(analyzedDocuments.memberId, memberId))
+        .where(
+          or(
+            eq(analyzedDocuments.moderationStatus, 'published'),
+            eq(analyzedDocuments.memberId, memberId),
+          ),
+        )
         .orderBy(desc(analyzedDocuments.createdAt))
-        .limit(10);
+        .limit(15);
     }
+    // Public visitors only see admin-approved community uploads
+    return await db
+      .select()
+      .from(analyzedDocuments)
+      .where(eq(analyzedDocuments.moderationStatus, 'published'))
+      .orderBy(desc(analyzedDocuments.createdAt))
+      .limit(12);
+  } catch (error) {
+    wrapDbError('getRecentAnalyzedDocuments', error);
+  }
+}
+
+export async function listApprovedCommunitySubmissions(category?: DocCategoryDb) {
+  try {
+    const whereClause = category
+      ? and(eq(analyzedDocuments.moderationStatus, 'published'), eq(analyzedDocuments.category, category))
+      : eq(analyzedDocuments.moderationStatus, 'published');
+    return await db
+      .select({
+        id: analyzedDocuments.id,
+        fileName: analyzedDocuments.fileName,
+        mimeType: analyzedDocuments.mimeType,
+        fileSizeBytes: analyzedDocuments.fileSizeBytes,
+        category: analyzedDocuments.category,
+        lang: analyzedDocuments.lang,
+        question: analyzedDocuments.question,
+        summary: analyzedDocuments.summary,
+        keyPoints: analyzedDocuments.keyPoints,
+        structuredData: analyzedDocuments.structuredData,
+        safetyAlerts: analyzedDocuments.safetyAlerts,
+        previewImage: analyzedDocuments.previewImage,
+        moderationStatus: analyzedDocuments.moderationStatus,
+        reviewedAt: analyzedDocuments.reviewedAt,
+        createdAt: analyzedDocuments.createdAt,
+      })
+      .from(analyzedDocuments)
+      .where(whereClause)
+      .orderBy(desc(analyzedDocuments.reviewedAt), desc(analyzedDocuments.createdAt))
+      .limit(18);
+  } catch (error) {
+    wrapDbError('listApprovedCommunitySubmissions', error);
+  }
+}
+
+export async function listAdminSubmissions() {
+  try {
     return await db
       .select()
       .from(analyzedDocuments)
       .orderBy(desc(analyzedDocuments.createdAt))
-      .limit(6);
+      .limit(50);
   } catch (error) {
-    wrapDbError('getRecentAnalyzedDocuments', error);
+    wrapDbError('listAdminSubmissions', error);
+  }
+}
+
+export async function reviewSubmissionDocument(params: {
+  id: string;
+  actor: MemberRecord;
+  status: PostStatus;
+  reviewNote?: string;
+}) {
+  try {
+    const [updated] = await db
+      .update(analyzedDocuments)
+      .set({
+        moderationStatus: params.status,
+        reviewedBy: params.actor.id,
+        reviewedAt: new Date(),
+        reviewNote: params.reviewNote || null,
+      })
+      .where(eq(analyzedDocuments.id, params.id))
+      .returning();
+    if (!updated) return null;
+
+    await db.insert(auditLog).values({
+      actorId: params.actor.id,
+      action: 'submission.reviewed',
+      detail: { submissionId: params.id, category: updated.category, status: params.status },
+    });
+
+    return updated;
+  } catch (error) {
+    wrapDbError('reviewSubmissionDocument', error);
   }
 }
 
@@ -944,5 +1050,476 @@ export async function upsertContentItem(params: {
     return saved;
   } catch (error) {
     wrapDbError('upsertContentItem', error);
+  }
+}
+
+// --- Newsletter Repository Helpers ---
+
+export async function subscribeToNewsletter(params: {
+  email: string;
+  lang: LangCode;
+  city: string;
+}) {
+  try {
+    const normalizedEmail = params.email.trim().toLowerCase();
+    const existing = await db
+      .select({
+        id: newsletterSubscribers.id,
+        visitCount: newsletterSubscribers.visitCount,
+      })
+      .from(newsletterSubscribers)
+      .where(eq(newsletterSubscribers.email, normalizedEmail))
+      .limit(1);
+
+    if (existing[0]) {
+      const [updated] = await db
+        .update(newsletterSubscribers)
+        .set({
+          lang: params.lang,
+          city: params.city,
+          active: true,
+          unsubscribedAt: null,
+          lastSeenAt: new Date(),
+          visitCount: (existing[0].visitCount ?? 1) + 1,
+        })
+        .where(eq(newsletterSubscribers.id, existing[0].id))
+        .returning({
+          id: newsletterSubscribers.id,
+          lang: newsletterSubscribers.lang,
+          city: newsletterSubscribers.city,
+        });
+      return { ok: true, subscriber: updated };
+    }
+
+    const unsubscribeToken = crypto.randomBytes(24).toString('hex');
+    const [created] = await db
+      .insert(newsletterSubscribers)
+      .values({
+        email: normalizedEmail,
+        lang: params.lang,
+        city: params.city,
+        active: true,
+        unsubscribeToken,
+        visitCount: 1,
+        lastSeenAt: new Date(),
+      })
+      .returning({
+        id: newsletterSubscribers.id,
+        lang: newsletterSubscribers.lang,
+        city: newsletterSubscribers.city,
+      });
+    return { ok: true, subscriber: created };
+  } catch (error) {
+    wrapDbError('subscribeToNewsletter', error);
+  }
+}
+
+export async function getActiveSubscriberById(id: string) {
+  try {
+    const rows = await db
+      .select({
+        id: newsletterSubscribers.id,
+        lang: newsletterSubscribers.lang,
+        city: newsletterSubscribers.city,
+        active: newsletterSubscribers.active,
+        visitCount: newsletterSubscribers.visitCount,
+        lastSeenAt: newsletterSubscribers.lastSeenAt,
+      })
+      .from(newsletterSubscribers)
+      .where(and(eq(newsletterSubscribers.id, id), eq(newsletterSubscribers.active, true)))
+      .limit(1);
+    return rows[0] ?? null;
+  } catch (error) {
+    wrapDbError('getActiveSubscriberById', error);
+  }
+}
+
+export async function touchSubscriberVisit(params: {
+  id: string;
+  lang: LangCode;
+  previousLastSeen: Date;
+}) {
+  try {
+    const elapsedMs = Date.now() - new Date(params.previousLastSeen).getTime();
+    if (elapsedMs < 60 * 60 * 1000) return; // Count at most one return visit per hour
+    await db
+      .update(newsletterSubscribers)
+      .set({
+        lastSeenAt: new Date(),
+        visitCount: sql`${newsletterSubscribers.visitCount} + 1`,
+      })
+      .where(eq(newsletterSubscribers.id, params.id));
+
+    await db.insert(engagementEvents).values({
+      subscriberId: params.id,
+      eventType: 'return_visit',
+      lang: params.lang,
+      meta: 'returning',
+    });
+  } catch (error) {
+    console.error('touchSubscriberVisit failed:', error);
+  }
+}
+
+export async function logEngagementEvent(params: {
+  subscriberId?: string | null;
+  memberId?: string | null;
+  eventType: EngagementEventType;
+  lang: LangCode;
+  meta?: string | null;
+}) {
+  try {
+    await db.insert(engagementEvents).values({
+      subscriberId: params.subscriberId ?? null,
+      memberId: params.memberId ?? null,
+      eventType: params.eventType,
+      lang: params.lang,
+      meta: params.meta ? params.meta.slice(0, 80) : null,
+    });
+  } catch (error) {
+    console.error('logEngagementEvent failed:', error);
+  }
+}
+
+export async function getTodayUsageCounts(params: {
+  subscriberId?: string | null;
+  memberId?: string | null;
+}) {
+  try {
+    const startOfDay = new Date();
+    startOfDay.setUTCHours(0, 0, 0, 0);
+
+    const ownerFilter = params.subscriberId
+      ? eq(engagementEvents.subscriberId, params.subscriberId)
+      : params.memberId
+        ? eq(engagementEvents.memberId, params.memberId)
+        : null;
+
+    if (!ownerFilter) {
+      return { placesSearchUsedToday: 0, docAnalyzeUsedToday: 0, docFollowupUsedToday: 0 };
+    }
+
+    const rows = await db
+      .select({
+        eventType: engagementEvents.eventType,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(engagementEvents)
+      .where(and(ownerFilter, gte(engagementEvents.occurredAt, startOfDay)))
+      .groupBy(engagementEvents.eventType);
+
+    const byType: Record<string, number> = {};
+    for (const r of rows) {
+      byType[r.eventType] = r.count;
+    }
+
+    return {
+      placesSearchUsedToday: byType['places_search'] ?? 0,
+      docAnalyzeUsedToday: byType['doc_analyze'] ?? 0,
+      docFollowupUsedToday: byType['doc_followup'] ?? 0,
+    };
+  } catch (error) {
+    wrapDbError('getTodayUsageCounts', error);
+  }
+}
+
+export async function getAdminEngagementSummary(limits: {
+  placesSearch: number;
+  docAnalyze: number;
+  docFollowup: number;
+}) {
+  try {
+    const now = new Date();
+    const startOfToday = new Date(now);
+    startOfToday.setUTCHours(0, 0, 0, 0);
+
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const fourteenDaysAgo = new Date(now.getTime() - 13 * 24 * 60 * 60 * 1000);
+    fourteenDaysAgo.setUTCHours(0, 0, 0, 0);
+
+    const [
+      totalEventsRow,
+      returningRow,
+      active30dRow,
+      todayRows,
+      typeRows,
+      dailyRows,
+      topMetaRows,
+    ] = await Promise.all([
+      db.select({ count: sql<number>`count(*)::int` }).from(engagementEvents),
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(newsletterSubscribers)
+        .where(and(eq(newsletterSubscribers.active, true), sql`${newsletterSubscribers.visitCount} > 1`)),
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(newsletterSubscribers)
+        .where(and(eq(newsletterSubscribers.active, true), gte(newsletterSubscribers.lastSeenAt, thirtyDaysAgo))),
+      db
+        .select({
+          eventType: engagementEvents.eventType,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(engagementEvents)
+        .where(gte(engagementEvents.occurredAt, startOfToday))
+        .groupBy(engagementEvents.eventType),
+      db
+        .select({
+          eventType: engagementEvents.eventType,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(engagementEvents)
+        .groupBy(engagementEvents.eventType),
+      db
+        .select({
+          day: sql<string>`to_char(${engagementEvents.occurredAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
+          events: sql<number>`count(*)::int`,
+          costlyCalls: sql<number>`count(*) FILTER (WHERE ${engagementEvents.eventType} IN ('places_search', 'doc_analyze', 'doc_followup'))::int`,
+        })
+        .from(engagementEvents)
+        .where(gte(engagementEvents.occurredAt, fourteenDaysAgo))
+        .groupBy(sql`to_char(${engagementEvents.occurredAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`)
+        .orderBy(sql`to_char(${engagementEvents.occurredAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`),
+      db
+        .select({
+          eventType: engagementEvents.eventType,
+          meta: engagementEvents.meta,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(engagementEvents)
+        .where(
+          and(
+            sql`${engagementEvents.meta} IS NOT NULL`,
+            inArray(engagementEvents.eventType, ['route_focus', 'zone_focus', 'issue_read']),
+          ),
+        )
+        .groupBy(engagementEvents.eventType, engagementEvents.meta)
+        .orderBy(desc(sql`count(*)`))
+        .limit(8),
+    ]);
+
+    const todayByType: Record<string, number> = {};
+    for (const r of todayRows) todayByType[r.eventType] = r.count;
+
+    const byEventType: Record<string, number> = {};
+    for (const r of typeRows) byEventType[r.eventType] = r.count;
+
+    return {
+      totalEvents: totalEventsRow[0]?.count ?? 0,
+      returningSubscribers: returningRow[0]?.count ?? 0,
+      activeSubscribersLast30d: active30dRow[0]?.count ?? 0,
+      usedToday: {
+        mapOpens: todayByType['map_open'] ?? 0,
+        placesSearches: todayByType['places_search'] ?? 0,
+        docAnalyses: todayByType['doc_analyze'] ?? 0,
+        docFollowups: todayByType['doc_followup'] ?? 0,
+      },
+      dailyLimitsPerSubscriber: limits,
+      byEventType,
+      dailyTrend: dailyRows.map((d) => ({
+        date: d.day,
+        events: d.events,
+        costlyCalls: d.costlyCalls,
+      })),
+      topMeta: topMetaRows
+        .filter((m) => Boolean(m.meta))
+        .map((m) => ({
+          eventType: m.eventType,
+          meta: m.meta || '',
+          count: m.count,
+        })),
+    };
+  } catch (error) {
+    wrapDbError('getAdminEngagementSummary', error);
+  }
+}
+
+export async function unsubscribeByToken(token: string) {
+  try {
+    const [updated] = await db
+      .update(newsletterSubscribers)
+      .set({
+        active: false,
+        unsubscribedAt: new Date(),
+      })
+      .where(eq(newsletterSubscribers.unsubscribeToken, token))
+      .returning({ id: newsletterSubscribers.id });
+    return Boolean(updated);
+  } catch (error) {
+    wrapDbError('unsubscribeByToken', error);
+  }
+}
+
+export async function listNewsletterIssues(lang: LangCode, includeDrafts = false) {
+  try {
+    const issues = includeDrafts
+      ? await db.select().from(newsletterIssues).orderBy(desc(newsletterIssues.issueNumber))
+      : await db
+          .select()
+          .from(newsletterIssues)
+          .where(eq(newsletterIssues.status, 'published'))
+          .orderBy(desc(newsletterIssues.issueNumber));
+
+    const issueIds = issues.map((i) => i.id);
+    const translations =
+      issueIds.length > 0
+        ? await db
+            .select()
+            .from(newsletterTranslations)
+            .where(inArray(newsletterTranslations.issueId, issueIds))
+        : [];
+
+    return issues.map((issue) => {
+      const tr =
+        translations.find((t) => t.issueId === issue.id && t.lang === lang) ||
+        translations.find((t) => t.issueId === issue.id && t.lang === 'en') ||
+        translations.find((t) => t.issueId === issue.id);
+      return {
+        id: issue.id,
+        issueNumber: issue.issueNumber,
+        slug: issue.slug,
+        coverMonth: issue.coverMonth,
+        status: issue.status,
+        publishedAt: issue.publishedAt,
+        lang: tr?.lang ?? lang,
+        title: tr?.title ?? '',
+        deck: tr?.deck ?? '',
+        bodyIntro: tr?.bodyIntro ?? '',
+        sections: tr?.sections ?? [],
+        highlights: tr?.highlights ?? [],
+        actionChecklist: tr?.actionChecklist ?? [],
+      };
+    });
+  } catch (error) {
+    wrapDbError('listNewsletterIssues', error);
+  }
+}
+
+export async function getAdminSubscriberSummary() {
+  try {
+    const rows = await db
+      .select({
+        id: newsletterSubscribers.id,
+        email: newsletterSubscribers.email,
+        lang: newsletterSubscribers.lang,
+        city: newsletterSubscribers.city,
+        active: newsletterSubscribers.active,
+        visitCount: newsletterSubscribers.visitCount,
+        lastSeenAt: newsletterSubscribers.lastSeenAt,
+        subscribedAt: newsletterSubscribers.subscribedAt,
+        unsubscribedAt: newsletterSubscribers.unsubscribedAt,
+      })
+      .from(newsletterSubscribers)
+      .orderBy(desc(newsletterSubscribers.subscribedAt));
+
+    const byLang: Record<string, number> = { en: 0, es: 0, tl: 0 };
+    const byCity: Record<string, number> = {};
+    let totalActive = 0;
+    let totalUnsubscribed = 0;
+
+    for (const r of rows) {
+      if (r.active) {
+        totalActive += 1;
+        byLang[r.lang] = (byLang[r.lang] ?? 0) + 1;
+        byCity[r.city] = (byCity[r.city] ?? 0) + 1;
+      } else {
+        totalUnsubscribed += 1;
+      }
+    }
+
+    return {
+      totalActive,
+      totalUnsubscribed,
+      byLang,
+      byCity,
+      subscribers: rows,
+    };
+  } catch (error) {
+    wrapDbError('getAdminSubscriberSummary', error);
+  }
+}
+
+export async function createNewsletterIssueDraft(params: {
+  actor: MemberRecord;
+  coverMonth: string;
+  lang: LangCode;
+  title: string;
+  deck: string;
+  bodyIntro: string;
+  actionChecklist: string[];
+  publishNow: boolean;
+}) {
+  try {
+    const maxIssueRow = await db
+      .select({ maxNum: sql<number>`coalesce(max(${newsletterIssues.issueNumber}), 0)::int` })
+      .from(newsletterIssues);
+    const nextNum = (maxIssueRow[0]?.maxNum ?? 0) + 1;
+    const slugBase = params.coverMonth
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 32);
+    const slug = `issue-${nextNum}-${slugBase || 'dispatch'}`;
+
+    const [created] = await db
+      .insert(newsletterIssues)
+      .values({
+        issueNumber: nextNum,
+        slug,
+        coverMonth: params.coverMonth,
+        status: params.publishNow ? 'published' : 'draft',
+        publishedAt: params.publishNow ? new Date() : null,
+        authorId: params.actor.id,
+      })
+      .returning();
+
+    await db.insert(newsletterTranslations).values({
+      issueId: created.id,
+      lang: params.lang,
+      title: params.title,
+      deck: params.deck,
+      bodyIntro: params.bodyIntro,
+      sections: [],
+      highlights: [],
+      actionChecklist: params.actionChecklist,
+    });
+
+    await db.insert(auditLog).values({
+      actorId: params.actor.id,
+      action: 'newsletter.created',
+      detail: { issueId: created.id, issueNumber: nextNum, status: created.status },
+    });
+
+    return created;
+  } catch (error) {
+    wrapDbError('createNewsletterIssueDraft', error);
+  }
+}
+
+export async function updateNewsletterIssueStatus(params: {
+  id: string;
+  actor: MemberRecord;
+  status: PostStatus;
+}) {
+  try {
+    const [updated] = await db
+      .update(newsletterIssues)
+      .set({
+        status: params.status,
+        publishedAt: params.status === 'published' ? new Date() : null,
+      })
+      .where(eq(newsletterIssues.id, params.id))
+      .returning();
+    if (!updated) return null;
+
+    await db.insert(auditLog).values({
+      actorId: params.actor.id,
+      action: 'newsletter.status_updated',
+      detail: { issueId: params.id, status: params.status },
+    });
+
+    return updated;
+  } catch (error) {
+    wrapDbError('updateNewsletterIssueStatus', error);
   }
 }

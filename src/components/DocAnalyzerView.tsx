@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Calendar,
   Camera,
+  CheckCircle2,
   FileImage,
   FileText,
   Loader2,
@@ -11,13 +12,17 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import { getOptionalAuthHeaders } from '../lib/firebase.ts';
-import type { AnalyzedDocRecord, DocCategory, LangCode } from '../types.ts';
+import { UnlockGateCard } from './UnlockGateCard.tsx';
+import type { AnalyzedDocRecord, DocCategory, LangCode, SubscriberAccessState } from '../types.ts';
 import type { UiStrings } from '../lib/i18n.ts';
 
 interface DocAnalyzerViewProps {
   lang: LangCode;
   t: UiStrings;
   userSignedIn: boolean;
+  access: SubscriberAccessState | null;
+  onAccessChanged: () => void;
+  onSignIn: () => void;
 }
 
 const ACCEPTED_TYPES = '.pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp';
@@ -83,7 +88,14 @@ function isImageFile(file: File): boolean {
   return ext === 'jpg' || ext === 'jpeg' || ext === 'png' || ext === 'webp';
 }
 
-export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps) {
+export function DocAnalyzerView({
+  lang,
+  t,
+  userSignedIn,
+  access,
+  onAccessChanged,
+  onSignIn,
+}: DocAnalyzerViewProps) {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [category, setCategory] = useState<DocCategory>('poster');
@@ -93,6 +105,9 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
   const [activeDoc, setActiveDoc] = useState<AnalyzedDocRecord | null>(null);
   const [recentDocs, setRecentDocs] = useState<AnalyzedDocRecord[]>([]);
   const [loadingRecent, setLoadingRecent] = useState(true);
+  const [communityFeed, setCommunityFeed] = useState<AnalyzedDocRecord[]>([]);
+  const [loadingFeed, setLoadingFeed] = useState(true);
+  const [submitNotice, setSubmitNotice] = useState<string | null>(null);
 
   const [followUp, setFollowUp] = useState('');
   const [asking, setAsking] = useState(false);
@@ -128,8 +143,23 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
     }
   };
 
+  const loadCommunityFeed = async () => {
+    setLoadingFeed(true);
+    try {
+      const res = await fetch('/api/public/community-feed');
+      if (!res.ok) return;
+      const json = (await res.json()) as { submissions?: AnalyzedDocRecord[] };
+      setCommunityFeed(json.submissions ?? []);
+    } catch {
+      // Quietly handle initial load failure
+    } finally {
+      setLoadingFeed(false);
+    }
+  };
+
   useEffect(() => {
     void loadRecent();
+    void loadCommunityFeed();
   }, [userSignedIn]);
 
   const handleFileChosen = (chosen: File | null) => {
@@ -180,10 +210,12 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
       }
       const saved = json.document as AnalyzedDocRecord;
       setActiveDoc(saved);
+      setSubmitNotice(t.docs.moderation.submittedToast);
       setQuestion('');
       setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
-      await loadRecent();
+      await Promise.all([loadRecent(), loadCommunityFeed()]);
+      onAccessChanged();
     } catch {
       setError(t.docs.networkError);
     } finally {
@@ -218,6 +250,7 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
       }
       setQaHistory((prev) => [...prev, { q: currentQ, a: json.answer as string }]);
       setFollowUp('');
+      onAccessChanged();
     } catch {
       setError(t.docs.networkError);
     } finally {
@@ -263,11 +296,26 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Upload & History Column */}
         <div className="lg:col-span-5 space-y-6">
-          <form
-            ref={uploaderRef}
-            onSubmit={handleAnalyze}
-            className="bg-white border border-slate-200 rounded-xl p-6 space-y-5"
-          >
+          {!access?.unlocked ? (
+            <UnlockGateCard
+              variant="docs"
+              lang={lang}
+              t={t}
+              onUnlocked={onAccessChanged}
+              onSignIn={onSignIn}
+            />
+          ) : (
+            <form
+              ref={uploaderRef}
+              onSubmit={handleAnalyze}
+              className="bg-white border border-slate-200 rounded-xl p-6 space-y-5"
+            >
+              {access.source !== 'admin' && (
+                <p className="text-xs font-mono tabular-nums text-cyan-900 bg-cyan-50 border border-cyan-200 rounded-lg px-3 py-2">
+                  {Math.max(0, access.quotas.docAnalyzeLimit - access.quotas.docAnalyzeUsedToday)}/
+                  {access.quotas.docAnalyzeLimit} {t.docs.analyzeBtn} {t.access.quotaRemaining}
+                </p>
+              )}
             {/* Upload Category Selector */}
             <div className="space-y-2">
               <p className="text-xs font-medium text-slate-700">{t.docs.categoryLabel}</p>
@@ -344,6 +392,17 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
               />
             </div>
 
+            <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 leading-relaxed">
+              {t.docs.moderation.notice}
+            </p>
+
+            {submitNotice && (
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-950 text-xs px-3 py-2.5 rounded-lg flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                <span>{submitNotice}</span>
+              </div>
+            )}
+
             {error && (
               <div className="bg-rose-50 border border-rose-200 text-rose-900 text-xs px-3 py-2.5 rounded-lg">
                 {error}
@@ -353,12 +412,13 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
             <button
               type="submit"
               disabled={analyzing || !file}
-              className="w-full inline-flex items-center justify-center gap-2 bg-cyan-800 hover:bg-cyan-900 disabled:opacity-50 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors cursor-pointer"
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-cyan-800 hover:bg-cyan-900 disabled:opacity-50 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors cursor-pointer"
             >
               {analyzing && <Loader2 className="w-4 h-4 animate-spin" />}
               {analyzing ? t.docs.analyzingBtn : t.docs.analyzeBtn}
             </button>
           </form>
+          )}
 
           {/* Recent Analyses */}
           <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
@@ -393,7 +453,11 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
                         <p className="text-sm font-medium truncate">{doc.fileName}</p>
                         <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
                           {formatBytes(doc.fileSizeBytes)} · {doc.lang.toUpperCase()} ·{' '}
-                          {new Date(doc.createdAt).toLocaleDateString()}
+                          {doc.moderationStatus === 'published'
+                            ? t.docs.moderation.statusPublished
+                            : doc.moderationStatus === 'rejected'
+                              ? t.docs.moderation.statusRejected
+                              : t.docs.moderation.statusPending}
                         </p>
                       </div>
                     </button>
@@ -568,6 +632,73 @@ export function DocAnalyzerView({ lang, t, userSignedIn }: DocAnalyzerViewProps)
             );
           })}
         </div>
+      </section>
+
+      {/* Approved Community Submissions Gallery */}
+      <section className="pt-10 border-t border-slate-200 space-y-6">
+        <div className="max-w-2xl space-y-1.5">
+          <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+            {t.docs.moderation.galleryHeading}
+          </h2>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            {t.docs.moderation.gallerySubheading}
+          </p>
+        </div>
+
+        {loadingFeed ? (
+          <div className="bg-white border border-slate-200 rounded-xl p-8 flex items-center justify-center gap-2 text-sm text-slate-500">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>{t.docs.loadingHistory}</span>
+          </div>
+        ) : communityFeed.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500">
+            {t.docs.moderation.galleryEmpty}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {communityFeed.map((item) => (
+              <article
+                key={item.id}
+                className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col"
+              >
+                {item.previewImage && item.previewImage.startsWith('data:image/') && (
+                  <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100 border-b border-slate-100">
+                    <img
+                      src={item.previewImage}
+                      alt={item.fileName}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                  </div>
+                )}
+                <div className="p-5 flex-1 flex flex-col justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <p className="text-xs text-slate-500">
+                      <span>
+                        {item.category ? t.docs.categories[item.category] : t.docs.categories.policy}
+                      </span>
+                      <span className="mx-1.5" aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">
+                        {item.reviewedAt
+                          ? `${t.docs.moderation.approvedPrefix} ${new Date(
+                              item.reviewedAt,
+                            ).toLocaleDateString()}`
+                          : new Date(item.createdAt).toLocaleDateString()}
+                      </span>
+                    </p>
+                    <h3 className="font-display text-base font-bold text-slate-900 break-words">
+                      {item.fileName}
+                    </h3>
+                    <p className="text-sm text-slate-600 leading-relaxed line-clamp-4">
+                      {item.summary}
+                    </p>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

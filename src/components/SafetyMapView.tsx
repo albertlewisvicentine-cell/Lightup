@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AdvancedMarker,
   APIProvider,
@@ -19,6 +19,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { getOptionalAuthHeaders } from '../lib/firebase.ts';
+import { UnlockGateCard } from './UnlockGateCard.tsx';
 import {
   AREA_VIEWPORTS,
   BIKE_ROUTES,
@@ -26,7 +27,7 @@ import {
   type SouthBayArea,
 } from '../data/bikeRoutes.ts';
 import { RESTRICTED_ZONES, type RestrictedZoneDef } from '../data/restrictedZones.ts';
-import type { HazardReport, LangCode } from '../types.ts';
+import type { HazardReport, LangCode, SubscriberAccessState } from '../types.ts';
 import type { UiStrings } from '../lib/i18n.ts';
 
 type AreaFilter = 'all' | SouthBayArea;
@@ -40,6 +41,9 @@ interface SafetyMapViewProps {
   lang: LangCode;
   t: UiStrings;
   hazards: HazardReport[];
+  access: SubscriberAccessState | null;
+  onAccessChanged: () => void;
+  onSignIn: () => void;
   onRefresh: () => void;
 }
 
@@ -213,6 +217,8 @@ function MapInner({
   selectedRoute,
   onSelectRoute,
   focusTarget,
+  access,
+  onAccessChanged,
 }: {
   lang: LangCode;
   t: UiStrings;
@@ -236,6 +242,8 @@ function MapInner({
   selectedRoute: BikeRouteDef | null;
   onSelectRoute: (route: BikeRouteDef | null) => void;
   focusTarget: { lat: number; lng: number; zoom: number; nonce: number } | null;
+  access: SubscriberAccessState | null;
+  onAccessChanged: () => void;
 }) {
   const placesLib = useMapsLibrary('places');
   const [selectedHazard, setSelectedHazard] = useState<HazardReport | null>(null);
@@ -283,6 +291,19 @@ function MapInner({
     setSearchingShops(true);
     setShopError(null);
     try {
+      // Server-side subscriber & daily fair-use quota check BEFORE invoking paid Places API
+      const authHeaders = await getOptionalAuthHeaders();
+      const quotaRes = await fetch('/api/engagement/track', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({ eventType: 'places_search', lang, meta: areaFilter }),
+      });
+      if (!quotaRes.ok) {
+        const qJson = (await quotaRes.json().catch(() => ({}))) as { error?: string };
+        setShopError(qJson.error || t.access.limitReachedMsg);
+        return;
+      }
+
       const { places } = await placesLib.Place.searchByText({
         textQuery: 'bicycle shops in Chula Vista National City Imperial Beach California',
         fields: ['id', 'displayName', 'formattedAddress', 'location', 'googleMapsURI'],
@@ -309,6 +330,7 @@ function MapInner({
         });
       }
       onShopsFound(parsed);
+      onAccessChanged();
       if (parsed.length === 0) {
         setShopError('No bicycle shops were returned for this area.');
       }
@@ -326,7 +348,7 @@ function MapInner({
     } finally {
       setSearchingShops(false);
     }
-  }, [placesLib, onShopsFound]);
+  }, [placesLib, onShopsFound, lang, areaFilter, t.access.limitReachedMsg, onAccessChanged]);
 
   return (
     <div className="space-y-3">
@@ -416,8 +438,12 @@ function MapInner({
             </button>
           )}
         </div>
-        <p className="text-xs text-slate-500">
-          Lang: {lang.toUpperCase()} · Click map to place hazard pin
+        <p className="text-xs text-slate-500 font-mono tabular-nums">
+          {access?.source === 'admin'
+            ? t.access.unlockedBannerMap
+            : access
+              ? `${Math.max(0, access.quotas.placesSearchLimit - access.quotas.placesSearchUsedToday)}/${access.quotas.placesSearchLimit} ${t.access.quotaRemaining}`
+              : `Lang: ${lang.toUpperCase()}`}
         </p>
       </div>
 
@@ -686,7 +712,15 @@ function MapInner({
   );
 }
 
-export function SafetyMapView({ lang, t, hazards, onRefresh }: SafetyMapViewProps) {
+export function SafetyMapView({
+  lang,
+  t,
+  hazards,
+  access,
+  onAccessChanged,
+  onSignIn,
+  onRefresh,
+}: SafetyMapViewProps) {
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
   const [filter, setFilter] = useState<'all' | 'construction' | 'hazard' | 'alert'>('all');
   const [areaFilter, setAreaFilter] = useState<AreaFilter>('all');
@@ -710,6 +744,28 @@ export function SafetyMapView({ lang, t, hazards, onRefresh }: SafetyMapViewProp
   const [lng, setLng] = useState(-117.0842);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const mapOpenLoggedRef = useRef(false);
+
+  useEffect(() => {
+    if (!access?.unlocked || mapOpenLoggedRef.current) return;
+    mapOpenLoggedRef.current = true;
+    void (async () => {
+      try {
+        const authHeaders = await getOptionalAuthHeaders();
+        await fetch('/api/engagement/track', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...authHeaders,
+          },
+          body: JSON.stringify({ eventType: 'map_open', lang }),
+        });
+      } catch {
+        // Non-blocking analytics
+      }
+    })();
+  }, [access?.unlocked, lang]);
 
   const filteredHazards =
     filter === 'all' ? hazards : hazards.filter((h) => h.category === filter);
@@ -792,7 +848,15 @@ export function SafetyMapView({ lang, t, hazards, onRefresh }: SafetyMapViewProp
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-8 space-y-6">
-          {apiKey ? (
+          {!access?.unlocked ? (
+            <UnlockGateCard
+              variant="map"
+              lang={lang}
+              t={t}
+              onUnlocked={onAccessChanged}
+              onSignIn={onSignIn}
+            />
+          ) : apiKey ? (
             <APIProvider apiKey={apiKey} language={lang} region="US">
               <MapInner
                 lang={lang}
@@ -833,6 +897,8 @@ export function SafetyMapView({ lang, t, hazards, onRefresh }: SafetyMapViewProp
                 selectedRoute={selectedRoute}
                 onSelectRoute={setSelectedRoute}
                 focusTarget={focusTarget}
+                access={access}
+                onAccessChanged={onAccessChanged}
               />
             </APIProvider>
           ) : (
@@ -925,7 +991,7 @@ export function SafetyMapView({ lang, t, hazards, onRefresh }: SafetyMapViewProp
                                   {copy?.tip}
                                 </p>
                               </div>
-                              {apiKey && (
+                              {apiKey && access?.unlocked && (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -933,6 +999,13 @@ export function SafetyMapView({ lang, t, hazards, onRefresh }: SafetyMapViewProp
                                     setSelectedZone(null);
                                     setSelectedRoute(r);
                                     setFocusTarget({ lat: mid.lat, lng: mid.lng, zoom: 13, nonce: Date.now() });
+                                    void getOptionalAuthHeaders().then((h) =>
+                                      fetch('/api/engagement/track', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json', ...h },
+                                        body: JSON.stringify({ eventType: 'route_focus', lang, meta: r.id }),
+                                      }),
+                                    );
                                   }}
                                   className="self-start text-xs font-medium text-cyan-800 hover:text-cyan-950 border border-slate-200 hover:border-cyan-700 px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
                                 >
@@ -990,7 +1063,7 @@ export function SafetyMapView({ lang, t, hazards, onRefresh }: SafetyMapViewProp
                         <strong className="text-slate-900">{t.map.zonePenaltyLabel}:</strong> {copy?.penalty}
                       </p>
                     </div>
-                    {apiKey && (
+                    {apiKey && access?.unlocked && (
                       <button
                         type="button"
                         onClick={() => {
@@ -998,6 +1071,13 @@ export function SafetyMapView({ lang, t, hazards, onRefresh }: SafetyMapViewProp
                           setSelectedRoute(null);
                           setSelectedZone(z);
                           setFocusTarget({ lat: z.lat, lng: z.lng, zoom: 14, nonce: Date.now() });
+                          void getOptionalAuthHeaders().then((h) =>
+                            fetch('/api/engagement/track', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json', ...h },
+                              body: JSON.stringify({ eventType: 'zone_focus', lang, meta: z.id }),
+                            }),
+                          );
                         }}
                         className="self-start text-xs font-medium text-cyan-800 hover:text-cyan-950 border border-slate-200 hover:border-cyan-700 px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
                       >

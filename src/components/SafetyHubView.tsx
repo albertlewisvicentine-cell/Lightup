@@ -1,5 +1,6 @@
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { SafeImage } from './SafeImage.tsx';
+import { NewsletterSignupForm } from './DispatchView.tsx';
 import type { LangCode, OverviewResponse, ViewTab } from '../types.ts';
 import type { UiStrings } from '../lib/i18n.ts';
 
@@ -9,6 +10,7 @@ interface SafetyHubViewProps {
   data: OverviewResponse | null;
   loading: boolean;
   onNavigate: (tab: ViewTab) => void;
+  onSubscribed?: () => void;
 }
 
 const PILLAR_ORDER = [
@@ -35,7 +37,7 @@ const PILLAR_IMAGES: Record<string, { src: string; alt: string }> = {
   },
 };
 
-export function SafetyHubView({ t, data, loading, onNavigate }: SafetyHubViewProps) {
+export function SafetyHubView({ lang, t, data, loading, onNavigate, onSubscribed }: SafetyHubViewProps) {
   const contentByKey: Record<string, NonNullable<OverviewResponse['content']>[number]> = {};
   if (data?.content) {
     for (const item of data.content) {
@@ -66,7 +68,7 @@ export function SafetyHubView({ t, data, loading, onNavigate }: SafetyHubViewPro
               <button
                 type="button"
                 onClick={() => onNavigate('map')}
-                className="inline-flex items-center gap-2 bg-cyan-800 hover:bg-cyan-900 text-white text-sm font-medium px-5 py-3 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[44px] inline-flex items-center gap-2 bg-cyan-800 hover:bg-cyan-900 text-white text-sm font-medium px-5 py-3 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {t.hero.primaryCta}
                 <ArrowRight className="w-4 h-4" />
@@ -74,7 +76,7 @@ export function SafetyHubView({ t, data, loading, onNavigate }: SafetyHubViewPro
               <button
                 type="button"
                 onClick={() => onNavigate('kits')}
-                className="inline-flex items-center gap-2 border border-slate-300 hover:border-slate-400 bg-white text-slate-900 text-sm font-medium px-5 py-3 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[44px] inline-flex items-center gap-2 border border-slate-300 hover:border-slate-400 bg-white text-slate-900 text-sm font-medium px-5 py-3 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {t.hero.secondaryCta}
               </button>
@@ -301,6 +303,36 @@ export function SafetyHubView({ t, data, loading, onNavigate }: SafetyHubViewPro
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Free Monthly Safety Dispatch Signup Band */}
+      <section className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-5">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-1.5">
+            <p className="text-xs font-medium text-cyan-800 tracking-wide">
+              {t.dispatch.homeTeaserEyebrow}
+            </p>
+            <h2
+              className="font-display text-2xl font-bold tracking-tight text-slate-900"
+              style={{ textWrap: 'balance' }}
+            >
+              {t.dispatch.homeTeaserTitle}
+            </h2>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              {t.dispatch.homeTeaserBody}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('dispatch')}
+            className="min-h-[44px] inline-flex items-center gap-2 border border-slate-300 hover:border-slate-400 bg-white text-slate-900 text-sm font-medium px-4 py-2.5 rounded-lg whitespace-nowrap shrink-0 cursor-pointer w-fit"
+          >
+            {t.dispatch.homeTeaserCta}
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        <NewsletterSignupForm lang={lang} t={t} compact onSubscribed={onSubscribed} />
       </section>
 
       {/* Pilot Roadmap */}

@@ -5,6 +5,8 @@ import {
   announcementTranslations,
   contentItems,
   hazardReports,
+  newsletterIssues,
+  newsletterTranslations,
   qrCodes,
   scans,
   shops,
@@ -593,6 +595,227 @@ async function runSeed(): Promise<void> {
           })
           .onConflictDoNothing({ target: trainingQuestions.promptKey });
       }
+    }
+  }
+
+  // 6. Seed inaugural Monthly Safety Dispatch Issue #1 (EN, ES, TL)
+  const existingIssue = await db
+    .select({ id: newsletterIssues.id })
+    .from(newsletterIssues)
+    .where(eq(newsletterIssues.slug, 'issue-1-hospital-visits-and-impounds'))
+    .limit(1);
+
+  if (!existingIssue[0]) {
+    const [issue] = await db
+      .insert(newsletterIssues)
+      .values({
+        issueNumber: 1,
+        slug: 'issue-1-hospital-visits-and-impounds',
+        coverMonth: 'December 2026',
+        status: 'published',
+        publishedAt: new Date('2026-12-01T16:00:00Z'),
+      })
+      .onConflictDoNothing()
+      .returning({ id: newsletterIssues.id });
+
+    if (issue) {
+      await db
+        .insert(newsletterTranslations)
+        .values([
+          {
+            issueId: issue.id,
+            lang: 'en',
+            title: 'Rising ER Visits & Impounded E-Vehicles: What Families Should Know',
+            deck: 'How everyday buying and riding habits are fueling hospital trauma spikes across San Diego County—and triggering 48-hour AB 875 tow holds.',
+            bodyIntro:
+              'Over the past four years, electric bikes and scooters shifted from niche commuter tools to everyday neighborhood transport across Chula Vista, National City, and Imperial Beach. Hospital data and California law enforcement records show consumer habits have not yet caught up to higher speeds, heavier frames, and stricter impoundment rules.',
+            highlights: [
+              {
+                metric: '+120.9%',
+                label: 'U.S. e-bike ER visits (2022–2024)',
+                context: 'CPSC estimated visits grew from 26,800 to 59,200 in two years.',
+                sourceLabel: 'U.S. CPSC NEISS',
+                sourceUrl: 'https://www.cpsc.gov/Safety-Education/Safety-Education-Centers/Micromobility-Information-Center',
+              },
+              {
+                metric: '865 / 186',
+                label: 'San Diego County ER visits / hospitalizations',
+                context: 'Recorded countywide across 2024, alongside 294 trauma-center e-bike cases.',
+                sourceLabel: 'KPBS / County Health',
+                sourceUrl: 'https://www.kpbs.org/',
+              },
+              {
+                metric: '3 → 262',
+                label: 'Rady Children’s pediatric trauma cases',
+                context: 'Annual e-bike cases jumped from 2021 to 2025, peaking among ages 11–14.',
+                sourceLabel: 'SD County News Center',
+                sourceUrl: 'https://www.countynewscenter.com/',
+              },
+              {
+                metric: '48 hrs',
+                label: 'Minimum AB 875 impound hold',
+                context: 'Plus towing, storage fees, and possible safety-course requirements.',
+                sourceLabel: 'CA LegInfo — AB 875',
+                sourceUrl: 'https://leginfo.legislature.ca.gov/',
+              },
+            ],
+            sections: [
+              {
+                heading: 'Why Hospital Visits Are Climbing So Fast',
+                body: 'National CPSC tracking shows total micromobility emergency visits climbed from 37,300 in 2017 to 149,100 in 2024 (~698,500 visits total). Locally, San Diego trauma centers logged a 54% jump in severe e-bike injuries in a single year, and pediatric hospitals saw the sharpest rise among 11- to 14-year-olds. About 20.5% of ER visits involved a motor vehicle collision, and over 18% involved head or neck trauma.',
+                sourceLabel: 'U.S. CPSC Micromobility Center',
+                sourceUrl: 'https://www.cpsc.gov/Safety-Education/Safety-Education-Centers/Micromobility-Information-Center',
+              },
+              {
+                heading: 'The "E-Moto" Trap Behind Rising Impoundments',
+                body: 'Many parents purchase throttle-driven bikes online marketed as "e-bikes" that exceed 750 watts or 20 mph without functioning pedals. Under California AB 875, officers may tow and impound out-of-class electric devices ridden without a valid driver’s license—as well as Class 3 e-bikes (28 mph) operated by riders under age 16—holding them at least 48 hours with towing and administrative fees.',
+                sourceLabel: 'California AB 875',
+                sourceUrl: 'https://leginfo.legislature.ca.gov/',
+              },
+              {
+                heading: 'Local South Bay Rules & County Tracking Response',
+                body: 'Chula Vista adopted dedicated e-bike enforcement rules in August 2025 covering business-district sidewalks, passengers, and underage riding. Countywide, the San Diego County Board of Supervisors approved a real-time e-Bike Injury Warning System linking hospitals, EMS, and police so cities can spot high-risk corridors faster than annual state reports.',
+                sourceLabel: 'SD County News Center',
+                sourceUrl: 'https://www.countynewscenter.com/',
+              },
+            ],
+            actionChecklist: [
+              'Check the permanent frame sticker before buying: verify Class 1, 2, or 3, ≤750W motor, and working pedals.',
+              'Do the 2-2-2 helmet fit check on every ride—all riders under 18 and all Class 3 riders must wear one.',
+              'Confirm battery certification (UL 2849 or UL 2271) and charge away from bedrooms and exit doors.',
+              'Ride with traffic in bike lanes; dismount on Third Ave, Pier boardwalks, and crowded commercial sidewalks.',
+            ],
+          },
+          {
+            issueId: issue.id,
+            lang: 'es',
+            title: 'Aumento de Urgencias y Decomisos de E-Vehículos: Qué Deben Saber las Familias',
+            deck: 'Cómo los hábitos de compra y manejo están elevando los traumatismos en San Diego County y provocando retenciones de 48 horas bajo AB 875.',
+            bodyIntro:
+              'En cuatro años, las bicicletas eléctricas pasaron de ser un transporte alternativo a la movilidad diaria en Chula Vista, National City e Imperial Beach. Los datos hospitalarios y policiales muestran que los hábitos de consumo aún no se ajustan a velocidades mayores, mayor peso y reglas más estrictas.',
+            highlights: [
+              {
+                metric: '+120.9%',
+                label: 'Urgencias por e-bike en EE. UU. (2022–2024)',
+                context: 'Las visitas estimadas por CPSC subieron de 26,800 a 59,200 en dos años.',
+                sourceLabel: 'U.S. CPSC NEISS',
+                sourceUrl: 'https://www.cpsc.gov/Safety-Education/Safety-Education-Centers/Micromobility-Information-Center',
+              },
+              {
+                metric: '865 / 186',
+                label: 'Urgencias / hospitalizaciones en San Diego',
+                context: 'Registradas en el condado en 2024, más 294 lesiones graves en centros de trauma.',
+                sourceLabel: 'KPBS / Salud del Condado',
+                sourceUrl: 'https://www.kpbs.org/',
+              },
+              {
+                metric: '3 → 262',
+                label: 'Casos pediátricos en Rady Children’s',
+                context: 'De 2021 a 2025; la mayoría ocurrió entre los 11 y 14 años.',
+                sourceLabel: 'SD County News Center',
+                sourceUrl: 'https://www.countynewscenter.com/',
+              },
+              {
+                metric: '48 h',
+                label: 'Retención mínima en corralón (AB 875)',
+                context: 'Más costos de grúa, almacenaje y posible curso de seguridad.',
+                sourceLabel: 'CA LegInfo — AB 875',
+                sourceUrl: 'https://leginfo.legislature.ca.gov/',
+              },
+            ],
+            sections: [
+              {
+                heading: 'Por Qué Suben Tan Rápido las Visitas a Urgencias',
+                body: 'El monitoreo nacional de CPSC muestra que las visitas por micromovilidad pasaron de 37,300 en 2017 a 149,100 en 2024. En San Diego, los centros de trauma reportaron un aumento del 54% en un solo año. Alrededor del 20.5% involucró un choque con automóvil y más del 18% incluyó trauma en cabeza o cuello.',
+                sourceLabel: 'U.S. CPSC Micromobility Center',
+                sourceUrl: 'https://www.cpsc.gov/Safety-Education/Safety-Education-Centers/Micromobility-Information-Center',
+              },
+              {
+                heading: 'La Trampa de las "E-Motos" y los Decomisos',
+                body: 'Muchos padres compran en línea vehículos eléctricos con acelerador anunciados como "e-bikes" que superan 750W o 20 mph sin pedales funcionales. Bajo California AB 875, la policía puede remolcar e incautar vehículos fuera de clase sin licencia y e-bikes Clase 3 manejadas por menores de 16 años, con retención mínima de 48 horas.',
+                sourceLabel: 'California AB 875',
+                sourceUrl: 'https://leginfo.legislature.ca.gov/',
+              },
+              {
+                heading: 'Normas Locales en South Bay y Respuesta del Condado',
+                body: 'Chula Vista aprobó reglas específicas en agosto de 2025 sobre banquetas comerciales, pasajeros y menores. La Junta de Supervisores del condado aprobó un sistema de alerta de lesiones en tiempo real conectando hospitales, EMS y policía.',
+                sourceLabel: 'SD County News Center',
+                sourceUrl: 'https://www.countynewscenter.com/',
+              },
+            ],
+            actionChecklist: [
+              'Revise la etiqueta permanente del cuadro antes de comprar: Clase 1, 2 o 3, ≤750W y pedales funcionales.',
+              'Haga la revisión 2-2-2 del casco en cada salida; obligatorio para menores de 18 y toda Clase 3.',
+              'Verifique certificación de batería (UL 2849 o UL 2271) y cargue lejos de salidas y dormitorios.',
+              'Use carriles ciclistas; baje y camine en Third Ave, malecones y banquetas comerciales concurridas.',
+            ],
+          },
+          {
+            issueId: issue.id,
+            lang: 'tl',
+            title: 'Pagtaas ng ER Visits at Pag-impound ng E-Vehicles: Dapat Malaman ng Pamilya',
+            deck: 'Paano nakakaapekto ang ugali sa pagbili at pagsakay sa pagtaas ng trauma sa San Diego County at sa 48-oras na AB 875 impound.',
+            bodyIntro:
+              'Sa loob ng apat na taon, naging pang-araw-araw na transportasyon na ang e-bike sa Chula Vista, National City, at Imperial Beach. Ipinapakita ng datos ng ospital at pulisya na maraming pamilya ang hindi pa pamilyar sa mas mabilis na motor at mas mahigpit na batas sa impoundment.',
+            highlights: [
+              {
+                metric: '+120.9%',
+                label: 'ER visits sa U.S. dahil sa e-bike (2022–2024)',
+                context: 'Tumaas mula 26,800 tungo sa 59,200 ayon sa CPSC.',
+                sourceLabel: 'U.S. CPSC NEISS',
+                sourceUrl: 'https://www.cpsc.gov/Safety-Education/Safety-Education-Centers/Micromobility-Information-Center',
+              },
+              {
+                metric: '865 / 186',
+                label: 'ER visits / na-ospital sa San Diego County',
+                context: 'Naitala noong 2024 kasama ang 294 malubhang kaso sa trauma centers.',
+                sourceLabel: 'KPBS / County Health',
+                sourceUrl: 'https://www.kpbs.org/',
+              },
+              {
+                metric: '3 → 262',
+                label: 'Pediatric trauma sa Rady Children’s',
+                context: 'Mula 2021 hanggang 2025; pinakamarami sa edad 11–14.',
+                sourceLabel: 'SD County News Center',
+                sourceUrl: 'https://www.countynewscenter.com/',
+              },
+              {
+                metric: '48 oras',
+                label: 'Minimum na AB 875 impound hold',
+                context: 'May dagdag na bayad sa tow, storage, at posibleng safety course.',
+                sourceLabel: 'CA LegInfo — AB 875',
+                sourceUrl: 'https://leginfo.legislature.ca.gov/',
+              },
+            ],
+            sections: [
+              {
+                heading: 'Bakit Mabilis Tumataas ang Mga Kaso sa Ospital',
+                body: 'Ayon sa CPSC, tumaas ang kabuuang ER visits para sa micromobility mula 37,300 noong 2017 tungo sa 149,100 noong 2024. Sa San Diego County, tumaas ng 54% ang malulubhang pinsala sa trauma centers sa loob lamang ng isang taon. Halos 20.5% ay banggaan sa sasakyan at mahigit 18% ang pinsala sa ulo o leeg.',
+                sourceLabel: 'U.S. CPSC Micromobility Center',
+                sourceUrl: 'https://www.cpsc.gov/Safety-Education/Safety-Education-Centers/Micromobility-Information-Center',
+              },
+              {
+                heading: 'Ang Panganib ng "E-Moto" at Impoundment',
+                body: 'Maraming magulang ang bumibili online ng high-power throttle bike na lampas sa 750W o 20 mph na walang gumaganang pedal. Sa ilalim ng California AB 875, maaaring i-impound ng pulis ang mga out-of-class device na walang lisensya at Class 3 e-bike na minamaneho ng wala pang 16 taong gulang nang hindi bababa sa 48 oras.',
+                sourceLabel: 'California AB 875',
+                sourceUrl: 'https://leginfo.legislature.ca.gov/',
+              },
+              {
+                heading: 'Lokal na Batas sa South Bay at Monitoring ng County',
+                body: 'Nagpatupad ang Chula Vista ng mas mahigpit na regulasyon sa e-bike noong Agosto 2025 para sa bangketa ng negosyo, pasahero, at menor de edad. Inaprubahan din ng San Diego County ang e-Bike Injury Warning System upang mabilis na masubaybayan ng ospital at pulis ang mapanganib na kalsada.',
+                sourceLabel: 'SD County News Center',
+                sourceUrl: 'https://www.countynewscenter.com/',
+              },
+            ],
+            actionChecklist: [
+              'Suriin ang sticker sa frame bago bumili: Class 1, 2, o 3, ≤750W, at gumaganang pedal.',
+              'Gawin ang 2-2-2 helmet check sa bawat biyahe; kailangan para sa edad 18 pababa at lahat ng Class 3.',
+              'Siguraduhing UL 2849 o UL 2271 certified ang baterya at mag-charge malayo sa pinto at kuwarto.',
+              'Gamitin ang bike lane; bumaba at maglakad sa Third Ave, pier boardwalk, at mataong bangketa.',
+            ],
+          },
+        ])
+        .onConflictDoNothing();
     }
   }
 }

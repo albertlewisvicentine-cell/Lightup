@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, ExternalLink, Loader2, LogIn, MapPin, Phone, Plus, QrCode, X } from 'lucide-react';
+import { Check, Download, ExternalLink, Loader2, LogIn, MapPin, Phone, Plus, QrCode, X } from 'lucide-react';
 import { authFetch } from '../lib/firebase.ts';
 import type { UiStrings } from '../lib/i18n.ts';
 import type {
+  AnalyzedDocRecord,
   AuditLogRow,
+  EngagementSummary,
   HazardReport,
   LangCode,
   MemberProfile,
+  NewsletterIssuePublic,
+  NewsletterSubscriberSummary,
   PortalAnnouncement,
   QrCodeAnalytics,
   ShopRecord,
@@ -24,7 +28,7 @@ interface RetailPortalViewProps {
   onOpenQrLanding: (slug: string) => void;
 }
 
-type PortalTab = 'shops' | 'qr' | 'moderation' | 'training' | 'audit';
+type PortalTab = 'shops' | 'qr' | 'moderation' | 'newsletter' | 'training' | 'audit';
 type CityFilter = 'all' | 'National City' | 'Chula Vista' | 'Imperial Beach' | 'Bonita';
 
 function BikeShopDirectory({
@@ -179,6 +183,10 @@ export function RetailPortalView({
   const [announcements, setAnnouncements] = useState<PortalAnnouncement[]>([]);
   const [modules, setModules] = useState<TrainingModuleItem[]>([]);
   const [auditEntries, setAuditEntries] = useState<AuditLogRow[]>([]);
+  const [adminSubmissions, setAdminSubmissions] = useState<AnalyzedDocRecord[]>([]);
+  const [subSummary, setSubSummary] = useState<NewsletterSubscriberSummary | null>(null);
+  const [engagement, setEngagement] = useState<EngagementSummary | null>(null);
+  const [newsletterIssues, setNewsletterIssues] = useState<NewsletterIssuePublic[]>([]);
   const [loading, setLoading] = useState(false);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -196,6 +204,15 @@ export function RetailPortalView({
   const [annLang, setAnnLang] = useState<LangCode>(lang);
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
+
+  // Admin Newsletter Composer
+  const [issueMonth, setIssueMonth] = useState('');
+  const [issueTitle, setIssueTitle] = useState('');
+  const [issueDeck, setIssueDeck] = useState('');
+  const [issueIntro, setIssueIntro] = useState('');
+  const [issueChecklist, setIssueChecklist] = useState('');
+  const [issuePublishNow, setIssuePublishNow] = useState(false);
+  const [savingIssue, setSavingIssue] = useState(false);
 
   const [quizAnswers, setQuizAnswers] = useState<Record<string, Record<string, string>>>({});
   const [quizResult, setQuizResult] = useState<
@@ -230,15 +247,35 @@ export function RetailPortalView({
         setAnnouncements(((await aRes.json()) as { announcements: PortalAnnouncement[] }).announcements || []);
       if (tRes.ok) setModules(((await tRes.json()) as { modules: TrainingModuleItem[] }).modules || []);
       if (member.role === 'admin') {
-        const logRes = await authFetch('/api/admin/audit-log');
-        if (logRes.ok) setAuditEntries(((await logRes.json()) as { entries: AuditLogRow[] }).entries || []);
+        const [logRes, subRes, nlSubRes, nlIssueRes, engRes] = await Promise.all([
+          authFetch('/api/admin/audit-log'),
+          authFetch('/api/admin/submissions'),
+          authFetch('/api/admin/newsletter/subscribers'),
+          authFetch(`/api/admin/newsletter/issues?lang=${lang}`),
+          authFetch('/api/admin/engagement'),
+        ]);
+        if (logRes.ok) {
+          setAuditEntries(((await logRes.json()) as { entries: AuditLogRow[] }).entries || []);
+        }
+        if (subRes.ok) {
+          setAdminSubmissions(((await subRes.json()) as { submissions: AnalyzedDocRecord[] }).submissions || []);
+        }
+        if (nlSubRes.ok) {
+          setSubSummary((await nlSubRes.json()) as NewsletterSubscriberSummary);
+        }
+        if (nlIssueRes.ok) {
+          setNewsletterIssues(((await nlIssueRes.json()) as { issues: NewsletterIssuePublic[] }).issues || []);
+        }
+        if (engRes.ok) {
+          setEngagement((await engRes.json()) as EngagementSummary);
+        }
       }
     } catch {
       setBanner({ type: 'err', text: p.loadError });
     } finally {
       setLoading(false);
     }
-  }, [member, newQrShopId, annShopId, p.loadError]);
+  }, [member, lang, newQrShopId, annShopId, p.loadError]);
 
   useEffect(() => {
     if (member) void loadAll();
@@ -416,6 +453,107 @@ export function RetailPortalView({
     }
   };
 
+  const handleReviewSubmission = async (id: string, status: 'published' | 'rejected') => {
+    setBanner(null);
+    const res = await authFetch(`/api/admin/submissions/${id}/review`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        status,
+        reviewNote:
+          status === 'published'
+            ? 'Approved for public community gallery.'
+            : 'Rejected during admin review.',
+      }),
+    });
+    if (!res.ok) {
+      setBanner({ type: 'err', text: p.moderation.submissionError });
+      return;
+    }
+    setBanner({
+      type: 'ok',
+      text: `${p.moderation.submissionUpdatedPrefix} ${p.moderation.statuses[status]}.`,
+    });
+    await loadAll();
+  };
+
+  const handleExportSubscribersCsv = async () => {
+    setBanner(null);
+    try {
+      const res = await authFetch('/api/admin/newsletter/export');
+      if (!res.ok) {
+        setBanner({ type: 'err', text: p.newsletter.exportError });
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'clearride-subscribers.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setBanner({ type: 'err', text: p.newsletter.exportError });
+    }
+  };
+
+  const handleCreateIssue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBanner(null);
+    setSavingIssue(true);
+    try {
+      const actionChecklist = issueChecklist
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.length >= 2);
+      const res = await authFetch('/api/admin/newsletter/issues', {
+        method: 'POST',
+        body: JSON.stringify({
+          coverMonth: issueMonth.trim(),
+          lang,
+          title: issueTitle.trim(),
+          deck: issueDeck.trim(),
+          bodyIntro: issueIntro.trim(),
+          actionChecklist,
+          publishNow: issuePublishNow,
+        }),
+      });
+      if (!res.ok) {
+        const j = await res.json();
+        setBanner({ type: 'err', text: j.error || p.newsletter.issueError });
+        return;
+      }
+      setIssueMonth('');
+      setIssueTitle('');
+      setIssueDeck('');
+      setIssueIntro('');
+      setIssueChecklist('');
+      setIssuePublishNow(false);
+      setBanner({ type: 'ok', text: p.newsletter.issueCreatedMsg });
+      await loadAll();
+    } catch {
+      setBanner({ type: 'err', text: p.newsletter.issueError });
+    } finally {
+      setSavingIssue(false);
+    }
+  };
+
+  const handleToggleIssueStatus = async (issue: NewsletterIssuePublic) => {
+    setBanner(null);
+    const nextStatus = issue.status === 'published' ? 'draft' : 'published';
+    const res = await authFetch(`/api/admin/newsletter/issues/${issue.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: nextStatus }),
+    });
+    if (!res.ok) {
+      setBanner({ type: 'err', text: p.newsletter.issueError });
+      return;
+    }
+    setBanner({ type: 'ok', text: p.newsletter.issueUpdatedMsg });
+    await loadAll();
+  };
+
   const handleSubmitQuiz = async (moduleId: string) => {
     const answers = quizAnswers[moduleId] || {};
     const res = await authFetch(`/api/training/modules/${moduleId}/submit`, {
@@ -452,6 +590,7 @@ export function RetailPortalView({
               ['shops', p.tabs.shops],
               ['qr', p.tabs.qr],
               ['moderation', p.tabs.moderation],
+              ...(member.role === 'admin' ? ([['newsletter', p.tabs.newsletter]] as const) : []),
               ['training', p.tabs.training],
               ...(member.role === 'admin' ? ([['audit', p.tabs.audit]] as const) : []),
             ] as Array<[PortalTab, string]>
@@ -460,7 +599,7 @@ export function RetailPortalView({
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[40px] px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 cursor-pointer ${
                 tab === key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -856,7 +995,439 @@ export function RetailPortalView({
                   );
                 })}
               </div>
+        </div>
+          </div>
+
+          {member.role === 'admin' && (
+            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4 lg:col-span-2">
+              <h2 className="font-display text-lg font-bold text-slate-900">
+                {p.moderation.submissionsQueueTitle} ({adminSubmissions.length})
+              </h2>
+              {adminSubmissions.length === 0 ? (
+                <p className="text-sm text-slate-500">{p.moderation.submissionsEmpty}</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {adminSubmissions.map((sub) => (
+                    <article
+                      key={sub.id}
+                      className="border border-slate-200 rounded-lg overflow-hidden flex flex-col bg-slate-50/40"
+                    >
+                      {sub.previewImage && sub.previewImage.startsWith('data:image/') && (
+                        <div className="aspect-[16/10] w-full bg-slate-100 border-b border-slate-200 overflow-hidden">
+                          <img
+                            src={sub.previewImage}
+                            alt={sub.fileName}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
+                      <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
+                        <div className="space-y-1.5">
+                          <p className="text-xs text-slate-500 font-mono tabular-nums">
+                            {sub.category ? t.docs.categories[sub.category] : 'Policy'} ·{' '}
+                            {sub.lang.toUpperCase()} · {p.moderation.statusLabel}:{' '}
+                            <strong className="text-slate-900">
+                              {p.moderation.statuses[sub.moderationStatus || 'pending'] ||
+                                sub.moderationStatus}
+                            </strong>
+                          </p>
+                          <h3 className="text-sm font-semibold text-slate-900 break-words">
+                            {sub.fileName}
+                          </h3>
+                          <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
+                            {sub.summary}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-2">
+                          {sub.moderationStatus !== 'published' && (
+                            <button
+                              type="button"
+                              onClick={() => handleReviewSubmission(sub.id, 'published')}
+                              className="min-h-[40px] inline-flex items-center gap-1 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium px-3 py-1.5 rounded-md cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              {p.moderation.approvePublish}
+                            </button>
+                          )}
+                          {sub.moderationStatus !== 'rejected' && (
+                            <button
+                              type="button"
+                              onClick={() => handleReviewSubmission(sub.id, 'rejected')}
+                              className="min-h-[40px] inline-flex items-center gap-1 border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-medium px-3 py-1.5 rounded-md cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              {p.moderation.reject}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
             </div>
+          )}
+        </div>
+      ) : tab === 'newsletter' && member.role === 'admin' ? (
+        <div className="space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <h2 className="font-display text-xl font-bold text-slate-900">
+              {p.newsletter.heading}
+            </h2>
+            <button
+              type="button"
+              onClick={handleExportSubscribersCsv}
+              className="min-h-[44px] inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium px-4 py-2 rounded-lg cursor-pointer w-fit"
+            >
+              <Download className="w-4 h-4" />
+              {p.newsletter.exportCsvBtn}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white border border-slate-200 rounded-xl p-5">
+              <p className="text-xs text-slate-500">{p.newsletter.activeLabel}</p>
+              <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums mt-1">
+                {subSummary?.totalActive ?? 0}
+              </p>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-xl p-5">
+              <p className="text-xs text-slate-500">{p.newsletter.unsubscribedLabel}</p>
+              <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums mt-1">
+                {subSummary?.totalUnsubscribed ?? 0}
+              </p>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-xl p-5">
+              <p className="text-xs text-slate-500">{p.newsletter.byLangLabel}</p>
+              <p className="font-mono text-xs text-slate-800 tabular-nums mt-2">
+                EN {subSummary?.byLang?.en ?? 0} · ES {subSummary?.byLang?.es ?? 0} · TL{' '}
+                {subSummary?.byLang?.tl ?? 0}
+              </p>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-xl p-5">
+              <p className="text-xs text-slate-500">{p.newsletter.byCityLabel}</p>
+              <p className="font-mono text-xs text-slate-800 tabular-nums mt-2 leading-relaxed">
+                {subSummary?.byCity
+                  ? Object.entries(subSummary.byCity)
+                      .map(([c, n]) => `${c}: ${n}`)
+                      .join(' · ') || '—'
+                  : '—'}
+              </p>
+            </div>
+          </div>
+
+          {engagement && (() => {
+            const todayCostly =
+              engagement.usedToday.placesSearches +
+              engagement.usedToday.docAnalyses +
+              engagement.usedToday.docFollowups;
+            const maxDayEvents = Math.max(
+              1,
+              ...engagement.dailyTrend.map((d) => d.events),
+            );
+            return (
+              <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-6">
+                <div className="space-y-1">
+                  <h3 className="font-display text-lg font-bold text-slate-900">
+                    {p.engagement.heading}
+                  </h3>
+                  <p className="text-xs text-slate-600 leading-relaxed max-w-3xl">
+                    {p.engagement.subheading}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+                    <p className="text-xs text-slate-500">{p.engagement.totalEventsLabel}</p>
+                    <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums mt-1">
+                      {engagement.totalEvents}
+                    </p>
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+                    <p className="text-xs text-slate-500">{p.engagement.returningSubsLabel}</p>
+                    <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums mt-1">
+                      {engagement.returningSubscribers}
+                    </p>
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+                    <p className="text-xs text-slate-500">{p.engagement.active30dLabel}</p>
+                    <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums mt-1">
+                      {engagement.activeSubscribersLast30d}
+                    </p>
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+                    <p className="text-xs text-slate-500">{p.engagement.todayCostlyLabel}</p>
+                    <p className="font-mono text-2xl font-semibold text-cyan-900 tabular-nums mt-1">
+                      {todayCostly}
+                    </p>
+                    <p className="font-mono text-[11px] text-slate-500 tabular-nums mt-1 leading-snug">
+                      {p.engagement.todayBreakdownPrefix}: Maps {engagement.usedToday.mapOpens} · Places{' '}
+                      {engagement.usedToday.placesSearches} · AI {engagement.usedToday.docAnalyses} · Q&amp;A{' '}
+                      {engagement.usedToday.docFollowups}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  <div className="lg:col-span-7 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        {p.engagement.dailyActivityTitle}
+                      </h4>
+                      <div className="flex items-center gap-3 text-[11px] text-slate-500">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-sm bg-slate-300" aria-hidden="true" />
+                          {p.engagement.eventsLabel}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-sm bg-cyan-800" aria-hidden="true" />
+                          {p.engagement.costlyCallsLabel}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      {engagement.dailyTrend.map((day) => {
+                        const totalPct = Math.round((day.events / maxDayEvents) * 100);
+                        const costlyPct = Math.round((day.costlyCalls / maxDayEvents) * 100);
+                        return (
+                          <div
+                            key={day.date}
+                            className="grid grid-cols-[56px_1fr_64px] items-center gap-2 text-[11px] font-mono tabular-nums"
+                          >
+                            <span className="text-slate-500">{day.date.slice(5)}</span>
+                            <div className="relative h-3.5 bg-slate-100 rounded overflow-hidden">
+                              {day.events > 0 && (
+                                <div
+                                  className="absolute inset-y-0 left-0 bg-slate-300 rounded"
+                                  style={{ width: `${Math.max(2, totalPct)}%` }}
+                                />
+                              )}
+                              {day.costlyCalls > 0 && (
+                                <div
+                                  className="absolute inset-y-0 left-0 bg-cyan-800 rounded"
+                                  style={{ width: `${Math.max(2, costlyPct)}%` }}
+                                />
+                              )}
+                            </div>
+                            <span className="text-right text-slate-700">
+                              {day.events}/{day.costlyCalls}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-5 space-y-3">
+                    <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      {p.engagement.topContentTitle}
+                    </h4>
+                    {engagement.topMeta.length === 0 ? (
+                      <p className="text-xs text-slate-500 py-4">{p.engagement.topContentEmpty}</p>
+                    ) : (
+                      <ul className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
+                        {engagement.topMeta.map((item, idx) => (
+                          <li
+                            key={`${item.eventType}-${item.meta}-${idx}`}
+                            className="px-3 py-2.5 flex items-center justify-between gap-3 text-xs bg-white"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-mono text-[10px] uppercase text-cyan-800">
+                                {item.eventType.replace(/_/g, ' ')}
+                              </p>
+                              <p className="text-slate-800 truncate">{item.meta}</p>
+                            </div>
+                            <span className="font-mono font-semibold text-slate-900 tabular-nums shrink-0">
+                              {item.count}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </section>
+            );
+          })()}
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <form
+              onSubmit={handleCreateIssue}
+              className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+            >
+              <h3 className="font-display text-lg font-bold text-slate-900">
+                {p.newsletter.composeTitle}
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    {p.newsletter.coverMonthLabel}
+                  </label>
+                  <input
+                    required
+                    value={issueMonth}
+                    onChange={(e) => setIssueMonth(e.target.value)}
+                    placeholder={p.newsletter.coverMonthPlaceholder}
+                    className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    {p.newsletter.issueTitleLabel}
+                  </label>
+                  <input
+                    required
+                    value={issueTitle}
+                    onChange={(e) => setIssueTitle(e.target.value)}
+                    placeholder={p.newsletter.issueTitlePlaceholder}
+                    className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {p.newsletter.deckLabel}
+                </label>
+                <input
+                  required
+                  value={issueDeck}
+                  onChange={(e) => setIssueDeck(e.target.value)}
+                  placeholder={p.newsletter.deckPlaceholder}
+                  className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {p.newsletter.introLabel}
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  value={issueIntro}
+                  onChange={(e) => setIssueIntro(e.target.value)}
+                  placeholder={p.newsletter.introPlaceholder}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {p.newsletter.checklistLabel}
+                </label>
+                <textarea
+                  rows={3}
+                  value={issueChecklist}
+                  onChange={(e) => setIssueChecklist(e.target.value)}
+                  placeholder={p.newsletter.checklistPlaceholder}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={issuePublishNow}
+                  onChange={(e) => setIssuePublishNow(e.target.checked)}
+                  className="accent-cyan-800"
+                />
+                {p.newsletter.publishNowLabel}
+              </label>
+              <button
+                type="submit"
+                disabled={savingIssue}
+                className="min-h-[44px] inline-flex items-center justify-center gap-2 bg-cyan-800 hover:bg-cyan-900 disabled:opacity-60 text-white text-sm font-medium px-4 py-2 rounded-lg cursor-pointer"
+              >
+                {savingIssue && <Loader2 className="w-4 h-4 animate-spin" />}
+                {p.newsletter.createIssueBtn}
+              </button>
+            </form>
+
+            <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+              <h3 className="font-display text-lg font-bold text-slate-900">
+                {p.newsletter.issuesListTitle} ({newsletterIssues.length})
+              </h3>
+              <div className="divide-y divide-slate-100">
+                {newsletterIssues.map((iss) => (
+                  <div
+                    key={iss.id}
+                    className="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-xs font-mono text-slate-500">
+                        #{iss.issueNumber} · {iss.coverMonth} ·{' '}
+                        <strong className="text-slate-800">
+                          {p.moderation.statuses[iss.status] || iss.status}
+                        </strong>
+                      </p>
+                      <p className="text-sm font-semibold text-slate-900 truncate">{iss.title}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleIssueStatus(iss)}
+                      className="min-h-[36px] text-xs font-medium text-cyan-800 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {iss.status === 'published'
+                        ? p.newsletter.unpublishAction
+                        : p.newsletter.publishAction}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+            <div className="px-4 py-3 border-b border-slate-200">
+              <h3 className="font-display text-base font-bold text-slate-900">
+                {p.newsletter.subscribersTableTitle}
+              </h3>
+            </div>
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 border-b border-slate-200 text-left text-xs text-slate-500">
+                <tr>
+                  <th className="px-4 py-3 font-medium">{p.newsletter.colEmail}</th>
+                  <th className="px-4 py-3 font-medium">{p.newsletter.colLang}</th>
+                  <th className="px-4 py-3 font-medium">{p.newsletter.colCity}</th>
+                  <th className="px-4 py-3 font-medium">{p.newsletter.colStatus}</th>
+                  <th className="px-4 py-3 font-medium text-right">{p.engagement.colVisits}</th>
+                  <th className="px-4 py-3 font-medium">{p.engagement.colLastSeen}</th>
+                  <th className="px-4 py-3 font-medium">{p.newsletter.colDate}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {(subSummary?.subscribers ?? []).length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-6 text-center text-xs text-slate-500">
+                      {p.newsletter.emptySubscribers}
+                    </td>
+                  </tr>
+                ) : (
+                  (subSummary?.subscribers ?? []).map((sub) => (
+                    <tr key={sub.id}>
+                      <td className="px-4 py-3 text-slate-900 font-medium">{sub.email}</td>
+                      <td className="px-4 py-3 font-mono text-xs text-slate-600 uppercase">
+                        {sub.lang}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">{sub.city}</td>
+                      <td className="px-4 py-3 text-xs text-slate-700">
+                        {sub.active ? p.newsletter.activeWord : p.newsletter.unsubWord}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs tabular-nums text-right text-slate-800">
+                        {sub.visitCount ?? 1}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs tabular-nums text-slate-600 whitespace-nowrap">
+                        {sub.lastSeenAt
+                          ? new Date(sub.lastSeenAt).toLocaleDateString(dateLocale)
+                          : '—'}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs tabular-nums text-slate-600 whitespace-nowrap">
+                        {new Date(sub.subscribedAt).toLocaleDateString(dateLocale)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       ) : tab === 'training' ? (

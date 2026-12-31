@@ -10,9 +10,15 @@ export interface UiStrings {
   nav: {
     hub: string;
     map: string;
+    dispatch: string;
     kits: string;
     docs: string;
     portal: string;
+    hubShort: string;
+    mapShort: string;
+    dispatchShort: string;
+    docsShort: string;
+    portalShort: string;
     signIn: string;
     signOut: string;
   };
@@ -113,7 +119,7 @@ export interface UiStrings {
       format: string;
     }>;
   };
-  docs: {
+    docs: {
     heading: string;
     subheading: string;
     categoryLabel: string;
@@ -146,6 +152,17 @@ export interface UiStrings {
     analyzeFailedError: string;
     askFailedError: string;
     networkError: string;
+    moderation: {
+      notice: string;
+      submittedToast: string;
+      statusPending: string;
+      statusPublished: string;
+      statusRejected: string;
+      galleryHeading: string;
+      gallerySubheading: string;
+      galleryEmpty: string;
+      approvedPrefix: string;
+    };
     offBeat: {
       heading: string;
       subheading: string;
@@ -159,6 +176,70 @@ export interface UiStrings {
         { title: string; description: string; tip: string }
       >;
     };
+  };
+  dispatch: {
+    eyebrow: string;
+    heading: string;
+    subheading: string;
+    signupTitle: string;
+    signupBody: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    cityLabel: string;
+    subscribeBtn: string;
+    subscribingBtn: string;
+    subscribedMsg: string;
+    privacyNote: string;
+    errorMsg: string;
+    unsubscribeSuccessTitle: string;
+    unsubscribeSuccessBody: string;
+    unsubscribeErrorTitle: string;
+    unsubscribeErrorBody: string;
+    resubscribeBtn: string;
+    homeTeaserEyebrow: string;
+    homeTeaserTitle: string;
+    homeTeaserBody: string;
+    homeTeaserCta: string;
+    riskHeading: string;
+    riskSubheading: string;
+    scopes: {
+      national: string;
+      county: string;
+      impound: string;
+    };
+    chartsTitle: string;
+    chartCpscEbike: string;
+    chartCpscMicro: string;
+    chartRady: string;
+    behaviorHeading: string;
+    behaviorSubheading: string;
+    labelPattern: string;
+    labelRisk: string;
+    labelPrevention: string;
+    issuesHeading: string;
+    issuesEmpty: string;
+    issuePrefix: string;
+    publishedPrefix: string;
+    printBtn: string;
+    qrKitsBtn: string;
+    checklistTitle: string;
+    highlightsTitle: string;
+    allCitiesOption: string;
+  };
+  access: {
+    freeUnlockEyebrow: string;
+    mapGateTitle: string;
+    mapGateBody: string;
+    mapQuotaNote: string;
+    docsGateTitle: string;
+    docsGateBody: string;
+    docsQuotaNote: string;
+    partnerSignInLink: string;
+    unlockedBannerMap: string;
+    unlockedBannerDocs: string;
+    quotaRemaining: string;
+    limitReachedMsg: string;
+    freeGuidesNote: string;
   };
   retailCard: {
     eyebrow: string;
@@ -180,6 +261,7 @@ export interface UiStrings {
       shops: string;
       qr: string;
       moderation: string;
+      newsletter: string;
       training: string;
       audit: string;
     };
@@ -241,6 +323,10 @@ export interface UiStrings {
     };
     moderation: {
       hazardQueueTitle: string;
+      submissionsQueueTitle: string;
+      submissionsEmpty: string;
+      submissionUpdatedPrefix: string;
+      submissionError: string;
       statusLabel: string;
       statuses: Record<'draft' | 'pending' | 'published' | 'rejected' | 'expired', string>;
       approvePublish: string;
@@ -257,6 +343,60 @@ export interface UiStrings {
       announcementError: string;
       announcementsTitle: string;
       approve: string;
+      reviewNotePlaceholder: string;
+    };
+    newsletter: {
+      heading: string;
+      activeLabel: string;
+      unsubscribedLabel: string;
+      byLangLabel: string;
+      byCityLabel: string;
+      exportCsvBtn: string;
+      exportError: string;
+      composeTitle: string;
+      coverMonthLabel: string;
+      coverMonthPlaceholder: string;
+      issueTitleLabel: string;
+      issueTitlePlaceholder: string;
+      deckLabel: string;
+      deckPlaceholder: string;
+      introLabel: string;
+      introPlaceholder: string;
+      checklistLabel: string;
+      checklistPlaceholder: string;
+      publishNowLabel: string;
+      createIssueBtn: string;
+      issueCreatedMsg: string;
+      issueUpdatedMsg: string;
+      issueError: string;
+      issuesListTitle: string;
+      publishAction: string;
+      unpublishAction: string;
+      subscribersTableTitle: string;
+      colEmail: string;
+      colLang: string;
+      colCity: string;
+      colStatus: string;
+      colDate: string;
+      activeWord: string;
+      unsubWord: string;
+      emptySubscribers: string;
+    };
+    engagement: {
+      heading: string;
+      subheading: string;
+      totalEventsLabel: string;
+      returningSubsLabel: string;
+      active30dLabel: string;
+      todayCostlyLabel: string;
+      todayBreakdownPrefix: string;
+      dailyActivityTitle: string;
+      topContentTitle: string;
+      topContentEmpty: string;
+      colVisits: string;
+      colLastSeen: string;
+      eventsLabel: string;
+      costlyCallsLabel: string;
     };
     training: {
       completedPrefix: string;
@@ -286,9 +426,15 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
     nav: {
       hub: 'Safety Hub',
       map: 'Safety Map',
+      dispatch: 'Dispatch',
       kits: 'QR Kits',
-      docs: 'Doc Analyzer',
-      portal: 'Retail Portal',
+      docs: 'Upload',
+      portal: 'Portal',
+      hubShort: 'Hub',
+      mapShort: 'Map',
+      dispatchShort: 'Dispatch',
+      docsShort: 'Upload',
+      portalShort: 'Portal',
       signIn: 'Sign In',
       signOut: 'Sign Out',
     },
@@ -594,6 +740,17 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
       analyzeFailedError: 'Could not analyze the uploaded file.',
       askFailedError: 'Unable to answer follow-up question.',
       networkError: 'Network error while contacting the analysis service.',
+      moderation: {
+        notice: 'Community review policy: All new posters, event flyers, and trail photos stay private until approved by an admin.',
+        submittedToast: 'Upload saved and queued for admin review before appearing publicly.',
+        statusPending: 'Pending Review',
+        statusPublished: 'Published',
+        statusRejected: 'Rejected',
+        galleryHeading: 'Approved Community Submissions',
+        gallerySubheading: 'Rider-shared trail photos, posters, and local event flyers verified by SouthBay ClearRide admins.',
+        galleryEmpty: 'No community uploads have been published yet. Share a trail photo or poster above to submit for review.',
+        approvedPrefix: 'Approved',
+      },
       offBeat: {
         heading: 'Off the Beaten Paths — Favorite South Bay Trails',
         subheading:
@@ -631,6 +788,73 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
         },
       },
     },
+    dispatch: {
+      eyebrow: 'Free Monthly Safety Dispatch',
+      heading: 'Hospital Visits, Impounds & Real-World Rider Behavior',
+      subheading:
+        'A plain-language monthly briefing tracking grounded CPSC and San Diego County injury data, California AB 875 enforcement trends, and practical steps families can use today.',
+      signupTitle: 'Subscribe Free to the Monthly Dispatch',
+      signupBody: 'Get one focused safety briefing each month covering ER injury trends, impound rule updates, and South Bay route notes.',
+      emailLabel: 'Email address',
+      emailPlaceholder: 'you@example.com',
+      cityLabel: 'Neighborhood',
+      subscribeBtn: 'Subscribe Free',
+      subscribingBtn: 'Subscribing...',
+      subscribedMsg: 'You are subscribed to the free monthly SouthBay ClearRide Dispatch.',
+      privacyNote: 'Free, no ads, and we never sell or publicly display subscriber emails. Unsubscribe anytime.',
+      errorMsg: 'Could not save your subscription. Please check your email and try again.',
+      unsubscribeSuccessTitle: 'Unsubscribed from Monthly Dispatch',
+      unsubscribeSuccessBody: 'Your email has been removed from the monthly briefing list. You can still read all issues online anytime.',
+      unsubscribeErrorTitle: 'Unsubscribe Link Not Active',
+      unsubscribeErrorBody: 'This unsubscribe link may have already been used or is invalid.',
+      resubscribeBtn: 'Return to Dispatch',
+      homeTeaserEyebrow: 'Free Monthly Newsletter',
+      homeTeaserTitle: 'Track rising ER visits & AB 875 impound risks',
+      homeTeaserBody: 'Real-world consumer behavior data from U.S. CPSC, San Diego County, and Rady Children’s Hospital—summarized clearly once a month in English, Español, and Tagalog.',
+      homeTeaserCta: 'Read Issue #1 & Data',
+      riskHeading: 'Real-World Risk Snapshot',
+      riskSubheading: 'Switch between national ER trends, San Diego County trauma counts, and California impound rules.',
+      scopes: {
+        national: 'National (CPSC)',
+        county: 'San Diego County',
+        impound: 'Impound & AB 875',
+      },
+      chartsTitle: 'Reported Injury Trend Comparisons',
+      chartCpscEbike: 'U.S. E-Bike ER Visits (CPSC NEISS)',
+      chartCpscMicro: 'All Micromobility ER Visits (U.S.)',
+      chartRady: 'Rady Children’s Pediatric E-Bike Trauma',
+      behaviorHeading: 'Consumer Behavior Driving Risk',
+      behaviorSubheading: 'Three everyday habits linked to rising hospital visits and vehicle impoundments across South Bay.',
+      labelPattern: 'Common habit',
+      labelRisk: 'Hospital & impound risk',
+      labelPrevention: 'What to do instead',
+      issuesHeading: 'Monthly Briefing Archive',
+      issuesEmpty: 'No published issues yet. Check back soon for Issue #1.',
+      issuePrefix: 'Issue',
+      publishedPrefix: 'Published',
+      printBtn: 'Print Issue',
+      qrKitsBtn: 'Open Printable QR Kits',
+      checklistTitle: 'Monthly Rider & Family Checklist',
+      highlightsTitle: 'Key Data Points in This Issue',
+      allCitiesOption: 'All South Bay',
+    },
+    access: {
+      freeUnlockEyebrow: 'Free newsletter unlock',
+      mapGateTitle: 'Unlock the live interactive South Bay map',
+      mapGateBody:
+        'Subscribe free to the monthly ClearRide Dispatch to load the interactive Google Maps bike lanes, clickable impound-zone pins, and live nearby bike shop search. All route guides, restricted-zone lists, AB 875 law summaries, and hazard reports below remain free and open to everyone.',
+      mapQuotaNote: 'Fair-use cap: up to 5 live nearby bike shop searches per day per subscriber to keep this community pilot free.',
+      docsGateTitle: 'Unlock AI poster, event & trail photo analysis',
+      docsGateBody:
+        'Enter your email for the free monthly safety Dispatch to run grounded Gemini extraction on community flyers, event schedules, PDFs, and trail photos—plus follow-up Q&A. Curated trails and approved community uploads below stay open to browse for free.',
+      docsQuotaNote: 'Fair-use cap: up to 5 uploads and 15 follow-up questions per day per subscriber.',
+      partnerSignInLink: 'Partner or admin? Sign in',
+      unlockedBannerMap: 'Live map unlocked',
+      unlockedBannerDocs: 'AI analysis unlocked',
+      quotaRemaining: 'left today',
+      limitReachedMsg: 'Daily fair-use limit reached. Come back tomorrow or sign in as a partner.',
+      freeGuidesNote: 'Route guides, impound-zone advisories, and published alerts below are always free.',
+    },
     retailCard: {
       eyebrow: 'Retail Partnership Network',
       title: 'Point-of-sale rider onboarding',
@@ -652,6 +876,7 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
         shops: 'Shops & Opt-In',
         qr: 'QR Analytics',
         moderation: 'Moderation',
+        newsletter: 'Newsletter',
         training: 'Training',
         audit: 'Audit Log',
       },
@@ -724,6 +949,10 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
       },
       moderation: {
         hazardQueueTitle: 'Community Hazard Queue',
+        submissionsQueueTitle: 'Community Uploads Queue',
+        submissionsEmpty: 'No community posters, event flyers, or trail photos awaiting review.',
+        submissionUpdatedPrefix: 'Upload marked',
+        submissionError: 'Unable to update upload review status.',
         statusLabel: 'Status',
         statuses: {
           draft: 'Draft',
@@ -746,6 +975,60 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
         announcementError: 'Unable to create announcement.',
         announcementsTitle: 'Announcements',
         approve: 'Approve',
+        reviewNotePlaceholder: 'Optional reviewer note...',
+      },
+      newsletter: {
+        heading: 'Monthly Dispatch & Subscribers',
+        activeLabel: 'Active Subscribers',
+        unsubscribedLabel: 'Unsubscribed',
+        byLangLabel: 'By Language',
+        byCityLabel: 'By Neighborhood',
+        exportCsvBtn: 'Export CSV',
+        exportError: 'Unable to export subscriber CSV.',
+        composeTitle: 'Compose Monthly Issue',
+        coverMonthLabel: 'Cover month',
+        coverMonthPlaceholder: 'January 2027',
+        issueTitleLabel: 'Issue headline',
+        issueTitlePlaceholder: 'e.g., Winter Visibility & School-Run Helmet Checks',
+        deckLabel: 'Short summary',
+        deckPlaceholder: 'One-sentence overview shown under the headline.',
+        introLabel: 'Opening briefing',
+        introPlaceholder: 'Key consumer behavior trends, injury data, and local enforcement takeaways...',
+        checklistLabel: 'Checklist items (one per line)',
+        checklistPlaceholder: 'Check front white and rear red lights\nVerify permanent Class 1–3 sticker',
+        publishNowLabel: 'Publish immediately',
+        createIssueBtn: 'Save Issue',
+        issueCreatedMsg: 'Newsletter issue saved.',
+        issueUpdatedMsg: 'Issue status updated.',
+        issueError: 'Unable to save newsletter issue.',
+        issuesListTitle: 'Published & Draft Issues',
+        publishAction: 'Publish',
+        unpublishAction: 'Move to Draft',
+        subscribersTableTitle: 'Subscriber Directory (Admin Only)',
+        colEmail: 'Email',
+        colLang: 'Lang',
+        colCity: 'City',
+        colStatus: 'Status',
+        colDate: 'Subscribed',
+        activeWord: 'Active',
+        unsubWord: 'Unsubscribed',
+        emptySubscribers: 'No subscribers yet.',
+      },
+      engagement: {
+        heading: 'Visitor Engagement & Cost Controls',
+        subheading: 'Track returning subscribers, most-used features, and daily usage of quota-gated Google Maps & AI calls.',
+        totalEventsLabel: 'Tracked Interactions',
+        returningSubsLabel: 'Returning Subscribers',
+        active30dLabel: 'Active (30 Days)',
+        todayCostlyLabel: 'Gated API Calls Today',
+        todayBreakdownPrefix: 'Today',
+        dailyActivityTitle: 'Daily Activity (Last 14 Days)',
+        topContentTitle: 'Most Engaged Routes, Zones & Issues',
+        topContentEmpty: 'No route, zone, or issue interactions logged yet.',
+        colVisits: 'Visits',
+        colLastSeen: 'Last Seen',
+        eventsLabel: 'interactions',
+        costlyCallsLabel: 'gated calls',
       },
       training: {
         completedPrefix: 'Completed',
@@ -773,9 +1056,15 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
     nav: {
       hub: 'Centro Vial',
       map: 'Mapa Vial',
+      dispatch: 'Boletín',
       kits: 'Kits QR',
-      docs: 'Documentos',
-      portal: 'Portal Comercial',
+      docs: 'Subir',
+      portal: 'Portal',
+      hubShort: 'Inicio',
+      mapShort: 'Mapa',
+      dispatchShort: 'Boletín',
+      docsShort: 'Subir',
+      portalShort: 'Portal',
       signIn: 'Iniciar Sesión',
       signOut: 'Cerrar Sesión',
     },
@@ -1081,6 +1370,17 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
       analyzeFailedError: 'No se pudo analizar el archivo cargado.',
       askFailedError: 'No se pudo responder la pregunta adicional.',
       networkError: 'Error de red al conectar con el servicio de análisis.',
+      moderation: {
+        notice: 'Política de revisión: Todos los nuevos carteles, eventos y fotos de senderos permanecen privados hasta que un administrador los apruebe.',
+        submittedToast: 'Archivo guardado y enviado a revisión de administrador antes de publicarse.',
+        statusPending: 'Pendiente de Revisión',
+        statusPublished: 'Publicado',
+        statusRejected: 'Rechazado',
+        galleryHeading: 'Aportes Comunitarios Aprobados',
+        gallerySubheading: 'Fotos de senderos, carteles y eventos verificados por administradores de SouthBay ClearRide.',
+        galleryEmpty: 'Aún no hay aportes comunitarios publicados. Comparta una foto o cartel arriba para revisión.',
+        approvedPrefix: 'Aprobado',
+      },
       offBeat: {
         heading: 'Rutas Fuera de lo Común — Senderos Favoritos',
         subheading:
@@ -1118,6 +1418,73 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
         },
       },
     },
+    dispatch: {
+      eyebrow: 'Boletín Mensual Gratuito',
+      heading: 'Hospitalizaciones, Decomisos y Conducta Real de Usuarios',
+      subheading:
+        'Un resumen mensual en lenguaje claro con datos reales de la CPSC, el condado de San Diego, reglas de incautación AB 875 y pasos prácticos para familias.',
+      signupTitle: 'Suscríbase Gratis al Boletín Mensual',
+      signupBody: 'Reciba un reporte mensual sobre visitas a urgencias, reglas de corralón y novedades en rutas de South Bay.',
+      emailLabel: 'Correo electrónico',
+      emailPlaceholder: 'usted@ejemplo.com',
+      cityLabel: 'Comunidad',
+      subscribeBtn: 'Suscribirse Gratis',
+      subscribingBtn: 'Suscribiendo...',
+      subscribedMsg: 'Ya está suscrito al boletín mensual gratuito de SouthBay ClearRide.',
+      privacyNote: 'Gratuito, sin anuncios y nunca vendemos ni publicamos correos. Cancele cuando quiera.',
+      errorMsg: 'No se pudo guardar su suscripción. Verifique su correo e intente de nuevo.',
+      unsubscribeSuccessTitle: 'Suscripción Cancelada',
+      unsubscribeSuccessBody: 'Su correo ha sido eliminado de la lista mensual. Puede leer todas las ediciones en línea.',
+      unsubscribeErrorTitle: 'Enlace No Activo',
+      unsubscribeErrorBody: 'Este enlace para cancelar ya fue utilizado o no es válido.',
+      resubscribeBtn: 'Volver al Boletín',
+      homeTeaserEyebrow: 'Boletín Mensual Gratuito',
+      homeTeaserTitle: 'Siga el aumento en urgencias y decomisos AB 875',
+      homeTeaserBody: 'Datos reales de comportamiento del consumidor de la CPSC, San Diego County y Rady Children’s Hospital en English, Español y Tagalog.',
+      homeTeaserCta: 'Leer Edición #1 y Datos',
+      riskHeading: 'Panorama de Riesgo Real',
+      riskSubheading: 'Cambie entre datos nacionales de urgencias, casos del condado de San Diego y reglas de decomiso.',
+      scopes: {
+        national: 'Nacional (CPSC)',
+        county: 'Condado de San Diego',
+        impound: 'Decomisos y AB 875',
+      },
+      chartsTitle: 'Comparación de Tendencias de Lesiones',
+      chartCpscEbike: 'Visitas a Urgencias por E-Bike en EE. UU. (CPSC)',
+      chartCpscMicro: 'Total de Micromovilidad en Urgencias (EE. UU.)',
+      chartRady: 'Trauma Pediátrico en Rady Children’s',
+      behaviorHeading: 'Conductas que Elevan el Riesgo',
+      behaviorSubheading: 'Tres hábitos cotidianos ligados al aumento de lesiones e incautaciones en South Bay.',
+      labelPattern: 'Hábito común',
+      labelRisk: 'Riesgo médico y legal',
+      labelPrevention: 'Qué hacer en su lugar',
+      issuesHeading: 'Archivo de Ediciones Mensuales',
+      issuesEmpty: 'Aún no hay ediciones publicadas.',
+      issuePrefix: 'Edición',
+      publishedPrefix: 'Publicado',
+      printBtn: 'Imprimir Edición',
+      qrKitsBtn: 'Ver Kits QR Imprimibles',
+      checklistTitle: 'Lista Mensual para Ciclistas y Familias',
+      highlightsTitle: 'Cifras Clave de Esta Edición',
+      allCitiesOption: 'Todo South Bay',
+    },
+    access: {
+      freeUnlockEyebrow: 'Desbloqueo gratuito con boletín',
+      mapGateTitle: 'Desbloquee el mapa interactivo de South Bay',
+      mapGateBody:
+        'Suscríbase gratis al boletín mensual ClearRide Dispatch para activar las ciclovías interactivas de Google Maps, zonas de decomiso y búsqueda en vivo de tiendas. Las guías de rutas, listas de zonas restringidas, la ley AB 875 y las alertas siguen siendo gratuitas.',
+      mapQuotaNote: 'Límite de uso justo: hasta 5 búsquedas en vivo de tiendas por día por suscriptor.',
+      docsGateTitle: 'Desbloquee el análisis con IA de carteles y fotos',
+      docsGateBody:
+        'Ingrese su correo para recibir gratis el boletín mensual y analizar carteles, volantes de eventos, PDF y fotos de senderos con IA, además de preguntas de seguimiento. Los senderos y aportes aprobados siguen abiertos.',
+      docsQuotaNote: 'Límite de uso justo: hasta 5 análisis y 15 preguntas de seguimiento por día.',
+      partnerSignInLink: '¿Socio o admin? Iniciar sesión',
+      unlockedBannerMap: 'Mapa en vivo desbloqueado',
+      unlockedBannerDocs: 'Análisis IA desbloqueado',
+      quotaRemaining: 'disponibles hoy',
+      limitReachedMsg: 'Alcanzó el límite diario. Vuelva mañana o inicie sesión como socio.',
+      freeGuidesNote: 'Las guías de rutas, avisos de decomiso y alertas publicadas siempre son gratis.',
+    },
     retailCard: {
       eyebrow: 'Red de Alianzas Comerciales',
       title: 'Orientación al comprador en tienda',
@@ -1139,6 +1506,7 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
         shops: 'Tiendas y Consentimiento',
         qr: 'Analítica QR',
         moderation: 'Moderación',
+        newsletter: 'Boletín',
         training: 'Capacitación',
         audit: 'Registro',
       },
@@ -1211,6 +1579,10 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
       },
       moderation: {
         hazardQueueTitle: 'Cola de Riesgos Comunitarios',
+        submissionsQueueTitle: 'Cola de Cargas Comunitarias',
+        submissionsEmpty: 'No hay carteles, volantes ni fotos de senderos pendientes de revisión.',
+        submissionUpdatedPrefix: 'Carga marcada como',
+        submissionError: 'No se pudo actualizar el estado de la carga.',
         statusLabel: 'Estado',
         statuses: {
           draft: 'Borrador',
@@ -1233,6 +1605,60 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
         announcementError: 'No se pudo crear el aviso.',
         announcementsTitle: 'Avisos',
         approve: 'Aprobar',
+        reviewNotePlaceholder: 'Nota opcional de revisión...',
+      },
+      newsletter: {
+        heading: 'Boletín Mensual y Suscriptores',
+        activeLabel: 'Suscriptores Activos',
+        unsubscribedLabel: 'Dados de Baja',
+        byLangLabel: 'Por Idioma',
+        byCityLabel: 'Por Comunidad',
+        exportCsvBtn: 'Exportar CSV',
+        exportError: 'No se pudo exportar el archivo CSV.',
+        composeTitle: 'Redactar Edición Mensual',
+        coverMonthLabel: 'Mes de portada',
+        coverMonthPlaceholder: 'Enero 2027',
+        issueTitleLabel: 'Título de la edición',
+        issueTitlePlaceholder: 'ej., Visibilidad Invernal y Revisión de Cascos',
+        deckLabel: 'Resumen breve',
+        deckPlaceholder: 'Resumen de una oración bajo el título.',
+        introLabel: 'Introducción',
+        introPlaceholder: 'Tendencias de consumo, datos de lesiones y recordatorios locales...',
+        checklistLabel: 'Lista de verificación (una por línea)',
+        checklistPlaceholder: 'Revisar luces blanca y roja\nVerificar etiqueta Clase 1–3',
+        publishNowLabel: 'Publicar de inmediato',
+        createIssueBtn: 'Guardar Edición',
+        issueCreatedMsg: 'Edición guardada.',
+        issueUpdatedMsg: 'Estado de la edición actualizado.',
+        issueError: 'No se pudo guardar la edición.',
+        issuesListTitle: 'Ediciones Publicadas y Borradores',
+        publishAction: 'Publicar',
+        unpublishAction: 'Pasar a Borrador',
+        subscribersTableTitle: 'Directorio de Suscriptores (Solo Admin)',
+        colEmail: 'Correo',
+        colLang: 'Idioma',
+        colCity: 'Ciudad',
+        colStatus: 'Estado',
+        colDate: 'Suscrito',
+        activeWord: 'Activo',
+        unsubWord: 'Baja',
+        emptySubscribers: 'Aún no hay suscriptores.',
+      },
+      engagement: {
+        heading: 'Interacción de Visitantes y Control de Costos',
+        subheading: 'Siga suscriptores que regresan, funciones más usadas y el consumo diario de mapas y llamadas de IA.',
+        totalEventsLabel: 'Interacciones Registradas',
+        returningSubsLabel: 'Suscriptores Recurrentes',
+        active30dLabel: 'Activos (30 Días)',
+        todayCostlyLabel: 'Llamadas API Hoy',
+        todayBreakdownPrefix: 'Hoy',
+        dailyActivityTitle: 'Actividad Diaria (Últimos 14 Días)',
+        topContentTitle: 'Rutas, Zonas y Ediciones Más Vistas',
+        topContentEmpty: 'Aún no hay interacciones registradas en rutas, zonas o ediciones.',
+        colVisits: 'Visitas',
+        colLastSeen: 'Última Visita',
+        eventsLabel: 'interacciones',
+        costlyCallsLabel: 'llamadas controladas',
       },
       training: {
         completedPrefix: 'Completado',
@@ -1281,11 +1707,17 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
   },
   tl: {
     nav: {
-      hub: 'Sentro ng Kaligtasan',
-      map: 'Mapa ng Kaligtasan',
+      hub: 'Kaligtasan',
+      map: 'Mapa',
+      dispatch: 'Balita',
       kits: 'Mga QR Kit',
-      docs: 'Pagsusuri ng File',
-      portal: 'Portal ng Tindahan',
+      docs: 'Upload',
+      portal: 'Portal',
+      hubShort: 'Sentro',
+      mapShort: 'Mapa',
+      dispatchShort: 'Balita',
+      docsShort: 'Upload',
+      portalShort: 'Portal',
       signIn: 'Mag-sign In',
       signOut: 'Mag-sign Out',
     },
@@ -1591,6 +2023,17 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
       analyzeFailedError: 'Hindi masuri ang na-upload na file.',
       askFailedError: 'Hindi masagot ang karagdagang tanong.',
       networkError: 'Error sa network habang kumokonekta sa serbisyo ng pagsusuri.',
+      moderation: {
+        notice: 'Patakaran sa pagsusuri: Lahat ng bagong poster, event flyer, at larawan ng trail ay mananatiling pribado hanggang aprubahan ng admin.',
+        submittedToast: 'Na-save ang upload at isinumite para sa pagsusuri ng admin bago ilathala.',
+        statusPending: 'Nakabinbing Pagsusuri',
+        statusPublished: 'Nailathala',
+        statusRejected: 'Tinanggihan',
+        galleryHeading: 'Mga Aprubadong Upload ng Komunidad',
+        gallerySubheading: 'Mga larawan ng trail, poster, at flyer na sinuri at inaprubahan ng mga admin ng SouthBay ClearRide.',
+        galleryEmpty: 'Wala pang nailalathalang upload mula sa komunidad. Magbahagi ng larawan o poster sa itaas para sa pagsusuri.',
+        approvedPrefix: 'Inaprubahan',
+      },
       offBeat: {
         heading: 'Off the Beaten Paths — Mga Paboritong Bike Trail',
         subheading:
@@ -1628,6 +2071,73 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
         },
       },
     },
+    dispatch: {
+      eyebrow: 'Libreng Buwanang Newsletter',
+      heading: 'Mga Pagbisita sa Ospital, Impound at Gawi ng Rider',
+      subheading:
+        'Buwanang ulat batay sa datos ng U.S. CPSC, San Diego County, patakaran ng California AB 875, at mga simpleng hakbang para sa ligtas na pagsakay.',
+      signupTitle: 'Mag-subscribe nang Libre sa Buwanang Balita',
+      signupBody: 'Makatanggap ng isang buwanang ulat tungkol sa ER trends, patakaran sa impound, at kaligtasan sa mga ruta ng South Bay.',
+      emailLabel: 'Email address',
+      emailPlaceholder: 'ikaw@halimbawa.com',
+      cityLabel: 'Lugar',
+      subscribeBtn: 'Mag-subscribe nang Libre',
+      subscribingBtn: 'Nagsa-subscribe...',
+      subscribedMsg: 'Naka-subscribe ka na sa libreng buwanang SouthBay ClearRide Dispatch.',
+      privacyNote: 'Libre, walang ads, at hindi namin ibinebenta o ipinapakita sa publiko ang mga email.',
+      errorMsg: 'Hindi ma-save ang subscription. Suriin ang iyong email at subukan muli.',
+      unsubscribeSuccessTitle: 'Na-unsubscribe na',
+      unsubscribeSuccessBody: 'Tinanggal na ang iyong email sa buwanang listahan. Mababasa pa rin online ang lahat ng isyu.',
+      unsubscribeErrorTitle: 'Hindi Aktibo ang Link',
+      unsubscribeErrorBody: 'Maaaring nagamit na o hindi wasto ang unsubscribe link na ito.',
+      resubscribeBtn: 'Bumalik sa Balita',
+      homeTeaserEyebrow: 'Libreng Buwanang Newsletter',
+      homeTeaserTitle: 'Subaybayan ang tumataas na ER visits at AB 875 impound risks',
+      homeTeaserBody: 'Tunay na datos mula sa U.S. CPSC, San Diego County, at Rady Children’s Hospital sa English, Español, at Tagalog.',
+      homeTeaserCta: 'Basahin ang Isyu #1',
+      riskHeading: 'Snapshot ng Tunay na Panganib',
+      riskSubheading: 'Lumipat sa pagitan ng pambansang datos ng ER, San Diego County trauma, at mga patakaran ng AB 875.',
+      scopes: {
+        national: 'Nasyonal (CPSC)',
+        county: 'San Diego County',
+        impound: 'Impound at AB 875',
+      },
+      chartsTitle: 'Paghahambing ng Datos ng Pinsala',
+      chartCpscEbike: 'ER Visits sa E-Bike sa U.S. (CPSC)',
+      chartCpscMicro: 'Kabuuang Micromobility ER Visits (U.S.)',
+      chartRady: 'Pediatric E-Bike Trauma sa Rady Children’s',
+      behaviorHeading: 'Mga Gawi na Nagdudulot ng Panganib',
+      behaviorSubheading: 'Tatlong pang-araw-araw na gawi na nauugnay sa pinsala sa ospital at pag-impound sa South Bay.',
+      labelPattern: 'Karaniwang gawi',
+      labelRisk: 'Panganib sa ospital at impound',
+      labelPrevention: 'Dapat gawin',
+      issuesHeading: 'Mga Nakalipas na Isyu',
+      issuesEmpty: 'Wala pang nailathalang isyu.',
+      issuePrefix: 'Isyu',
+      publishedPrefix: 'Nailathala',
+      printBtn: 'I-print ang Isyu',
+      qrKitsBtn: 'Buksan ang Printable QR Kits',
+      checklistTitle: 'Buwanang Checklist ng Rider at Pamilya',
+      highlightsTitle: 'Mga Pangunahing Datos sa Isyung Ito',
+      allCitiesOption: 'Buong South Bay',
+    },
+    access: {
+      freeUnlockEyebrow: 'Libreng unlock gamit ang newsletter',
+      mapGateTitle: 'I-unlock ang live interactive map ng South Bay',
+      mapGateBody:
+        'Mag-subscribe nang libre sa buwanang ClearRide Dispatch upang ma-load ang interactive Google Maps bike lanes, impound-zone pins, at live search ng mga bike shop. Libre pa rin para sa lahat ang mga gabay sa ruta, listahan ng zone, AB 875, at alerto sa ibaba.',
+      mapQuotaNote: 'Fair-use limit: hanggang 5 live bike shop searches bawat araw sa bawat subscriber.',
+      docsGateTitle: 'I-unlock ang AI poster, event at trail photo analysis',
+      docsGateBody:
+        'Ilagay ang iyong email para sa libreng buwanang newsletter upang magamit ang AI analysis para sa mga poster, flyer ng event, PDF, at trail photos—pati follow-up Q&A. Libre pa rin ang mga aprubadong trail gallery.',
+      docsQuotaNote: 'Fair-use limit: hanggang 5 uploads at 15 follow-up na tanong bawat araw.',
+      partnerSignInLink: 'Kasosyo o admin? Mag-sign in',
+      unlockedBannerMap: 'Naka-unlock ang live map',
+      unlockedBannerDocs: 'Naka-unlock ang AI analysis',
+      quotaRemaining: 'natitira ngayon',
+      limitReachedMsg: 'Naabot na ang daily limit. Bumalik bukas o mag-sign in bilang kasosyo.',
+      freeGuidesNote: 'Libre palagi ang mga gabay sa ruta, impound zone advisories, at mga alerto.',
+    },
     retailCard: {
       eyebrow: 'Network ng Kasosyong Tindahan',
       title: 'Gabay sa rider sa punto ng pagbili',
@@ -1649,6 +2159,7 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
         shops: 'Mga Tindahan at Opt-In',
         qr: 'QR Analytics',
         moderation: 'Moderasyon',
+        newsletter: 'Newsletter',
         training: 'Pagsasanay',
         audit: 'Audit Log',
       },
@@ -1721,6 +2232,10 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
       },
       moderation: {
         hazardQueueTitle: 'Pila ng Panganib sa Komunidad',
+        submissionsQueueTitle: 'Pila ng mga Upload ng Komunidad',
+        submissionsEmpty: 'Walang nakabinbing poster, event flyer, o larawan ng trail.',
+        submissionUpdatedPrefix: 'Minarkahan ang upload bilang',
+        submissionError: 'Hindi ma-update ang katayuan ng upload.',
         statusLabel: 'Katayuan',
         statuses: {
           draft: 'Draft',
@@ -1743,6 +2258,60 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
         announcementError: 'Hindi magawa ang anunsyo.',
         announcementsTitle: 'Mga Anunsyo',
         approve: 'Aprubahan',
+        reviewNotePlaceholder: 'Opsyonal na tala sa pagsusuri...',
+      },
+      newsletter: {
+        heading: 'Buwanang Newsletter at Mga Subscriber',
+        activeLabel: 'Aktibong Subscriber',
+        unsubscribedLabel: 'Nag-unsubscribe',
+        byLangLabel: 'Ayon sa Wika',
+        byCityLabel: 'Ayon sa Lugar',
+        exportCsvBtn: 'I-export ang CSV',
+        exportError: 'Hindi ma-export ang CSV.',
+        composeTitle: 'Gumawa ng Bagong Isyu',
+        coverMonthLabel: 'Buwan',
+        coverMonthPlaceholder: 'Enero 2027',
+        issueTitleLabel: 'Pamagat ng isyu',
+        issueTitlePlaceholder: 'hal., Ilaw sa Taglamig at Helmet Check',
+        deckLabel: 'Maikling buod',
+        deckPlaceholder: 'Isang pangungusap sa ilalim ng pamagat.',
+        introLabel: 'Panimula',
+        introPlaceholder: 'Mga uso sa rider behavior, datos ng pinsala, at lokal na paalala...',
+        checklistLabel: 'Checklist (isang linya bawat item)',
+        checklistPlaceholder: 'Suriin ang puti at pulang ilaw\nTiyakin ang Class 1–3 sticker',
+        publishNowLabel: 'Ilathala agad',
+        createIssueBtn: 'I-save ang Isyu',
+        issueCreatedMsg: 'Na-save ang isyu.',
+        issueUpdatedMsg: 'Na-update ang katayuan ng isyu.',
+        issueError: 'Hindi ma-save ang isyu.',
+        issuesListTitle: 'Mga Nailathala at Draft na Isyu',
+        publishAction: 'Ilathala',
+        unpublishAction: 'Gawing Draft',
+        subscribersTableTitle: 'Listahan ng Subscriber (Admin Lang)',
+        colEmail: 'Email',
+        colLang: 'Wika',
+        colCity: 'Lungsod',
+        colStatus: 'Katayuan',
+        colDate: 'Petsa',
+        activeWord: 'Aktibo',
+        unsubWord: 'Nag-unsubscribe',
+        emptySubscribers: 'Wala pang subscriber.',
+      },
+      engagement: {
+        heading: 'Engagement ng Bisita at Kontrol sa Gastos',
+        subheading: 'Subaybayan ang mga bumabalik na subscriber, pinakaginagamit na feature, at araw-araw na gamit ng Google Maps at AI.',
+        totalEventsLabel: 'Kabuuang Interaksyon',
+        returningSubsLabel: 'Bumabalik na Subscriber',
+        active30dLabel: 'Aktibo (30 Araw)',
+        todayCostlyLabel: 'Gated API Calls Ngayon',
+        todayBreakdownPrefix: 'Ngayon',
+        dailyActivityTitle: 'Araw-araw na Aktibidad (Huling 14 na Araw)',
+        topContentTitle: 'Pinakabinibisitang Ruta, Zone at Isyu',
+        topContentEmpty: 'Wala pang naitalang interaksyon sa ruta, zone, o isyu.',
+        colVisits: 'Bisita',
+        colLastSeen: 'Huling Kita',
+        eventsLabel: 'interaksyon',
+        costlyCallsLabel: 'gated calls',
       },
       training: {
         completedPrefix: 'Natapos',
